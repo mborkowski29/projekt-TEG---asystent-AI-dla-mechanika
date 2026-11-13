@@ -1,0 +1,1 @@
+# projekt-TEG---asystent-AI-dla-mechanika
