@@ -17,3 +17,20 @@ Projekt ma na celu usprawnienie wykonywania diagnostyki i napraw i stać się ź
 - wybór modelu AI (GPT vs Claude) oraz tryb dyskusji botów
 - sugerowanie rozwiązań, linkowanie filmów z poradnikami
 
+
+
+#Planowane technologie:
+- Python
+- OpenAI API
+- Anthropic API
+- LangChain
+- LangGraph
+- LangSmith
+
+
+Planowane techniki:
+- Prompt engineering
+- Structured output
+- RAG
+- Tool calling
+- Multi-agent
