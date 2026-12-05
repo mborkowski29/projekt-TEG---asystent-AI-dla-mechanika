@@ -34,3 +34,12 @@ Planowane techniki:
 - RAG
 - Tool calling
 - Multi-agent
+
+
+System wykorzystuje mały i tani model językowy jako orchestrator, który rozpoznaje typ zadania i przekierowuje je do odpowiedniego modułu.
+
+Jeśli użytkownik chce sprawdzić pojazd po numerze VIN, system uruchamia moduł dekodowania VIN i pobiera podstawowe informacje o pojeździe.
+
+Jeśli użytkownik opisuje usterkę, system uruchamia moduł diagnostyczny, który analizuje objawy, kody błędów oraz korzysta z bazy wiedzy motoryzacyjnej.
+
+Następnie wynik jest przekazywany do dwóch modeli — GPT i Claude — które analizują odpowiedź i w trybie dyskusji wzajemnie ją weryfikują. Na końcu system zwraca użytkownikowi wspólną odpowiedź końcową.
