@@ -1,4 +1,4 @@
-from orchestrator import classify_message
+from ai.orchestrator import classify_message
 
 human_message = input("Enter your message: ")
 
