@@ -23,6 +23,7 @@ Projekt ma na celu usprawnienie wykonywania diagnostyki i napraw i stać się ź
 - Python
 - OpenAI API
 - Anthropic API
+- OpenRouter API
 - LangChain
 - LangGraph
 - LangSmith
@@ -43,3 +44,24 @@ Jeśli użytkownik chce sprawdzić pojazd po numerze VIN, system uruchamia modu�
 Jeśli użytkownik opisuje usterkę, system uruchamia moduł diagnostyczny, który analizuje objawy, kody błędów oraz korzysta z bazy wiedzy motoryzacyjnej.
 
 Następnie wynik jest przekazywany do dwóch modeli — GPT i Claude — które analizują odpowiedź i w trybie dyskusji wzajemnie ją weryfikują. Na końcu system zwraca użytkownikowi wspólną odpowiedź końcową.
+
+
+
+
+
+
+OpenRouter udostępnia API kompatybilne z OpenAI, dzięki czemu można korzystać z klasy ChatOpenAI dostępnej w bibliotece LangChain również do komunikacji z modelem Claude.
+
+Zmiana nie wpływa na planowaną architekturę aplikacji i nie wymaga instalacji dodatkowych bibliotek.
+
+Dodatkowo ustawiono parametr max_tokens=1024 w celu ograniczenia długości odpowiedzi oraz kosztów zapytań.
+
+
+
+
+## Testy komunikacji z modelami
+
+- `test_openai.py` – test komunikacji z GPT.
+- `test_openrouter.py` – test komunikacji z Claude przez OpenRouter.
+
+06.12.2026 – oba testy komunikacji zakończone powodzeniem.
