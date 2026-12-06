@@ -1,0 +1,15 @@
+# Klucze API
+.env
+
+# Srodowisko Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Testy
+.pytest_cache/
+
+# IDE
+.vscode/
+.idea/
