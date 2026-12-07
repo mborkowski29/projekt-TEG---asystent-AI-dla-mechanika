@@ -14,10 +14,11 @@ class Task(BaseModel):
 
 orchestrator = model.with_structured_output(Task)
 
+#- vin: user wants to identify the car or check its history (to narazie tutaj zostawie)
 system_message ="""
 You are an orchestrator of an AI automotive assistant.
 Your task is to classify user's message to one of three categories:
-- vin: user wants to identify the car or check its history
+- vin: user wants to decode a VIN or identify basic vehicle information
 - diagnostics: user has a problem with his car and needs help
 - other: message is not related with diagnostics or vin
 
