@@ -65,3 +65,14 @@ Dodatkowo ustawiono parametr max_tokens=1024 w celu ograniczenia długości odpo
 - `test_openrouter.py` – test komunikacji z Claude przez OpenRouter.
 
 06.12.2026 – oba testy komunikacji zakończone powodzeniem.
+
+
+
+
+### Zmiana założeń architektury
+
+Zdecydowaliśmy się ograniczyć dyskusję pomiędzy modelami GPT i Claude wyłącznie do modułu diagnostycznego.
+
+W przypadku dekodowania VIN dane pochodzą z zewnętrznych źródeł, dlatego dodatkowa dyskusja modeli nie jest konieczna.
+
+Zmiana ma na celu ograniczenie kosztów wykorzystania API, skrócenie czasu odpowiedzi oraz uproszczenie architektury aplikacji.
