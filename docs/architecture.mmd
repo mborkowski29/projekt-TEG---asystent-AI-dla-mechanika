@@ -4,19 +4,22 @@ config:
 ---
 flowchart TB
     n1["Użytkownik"] --> B("Mały tani LLM<br>Orchestrator")
-    B --> n2["Sprawdzenie VIN"] & n3["Diagnostyka usterki"]
-    n2 --> n4["Dekoder VIN"]
+    B --> n3["Diagnostyka usterki"] & n11["Inne zapytanie"] & n2["Sprawdzenie VIN"]
+    n2 --> n4["Dekoder/Agent VIN"]
     n3 --> n5["Baza wiedzy (RAG)"]
     n7["Claude"] --> n6["GPT"] & n10["Model podsumowujący"]
     n6 --> n7 & n10
     n5 --> n9["Dane do weryfikacji"]
-    n4 --> n9
     n9 --> n7 & n6
     n10 --> n8["Odpowiedź końcowa"]
+    n4 --> n8
+    n11 --> n12["Mały tani LLM"]
+    n12 --> n8
 
     n1@{ shape: rounded}
-    n2@{ shape: rounded}
     n3@{ shape: rounded}
+    n11@{ shape: rounded}
+    n2@{ shape: rounded}
     n4@{ shape: rounded}
     n5@{ shape: rounded}
     n7@{ shape: rounded}
@@ -24,3 +27,4 @@ flowchart TB
     n10@{ shape: rounded}
     n9@{ shape: rounded}
     n8@{ shape: rounded}
+    n12@{ shape: rounded}
