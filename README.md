@@ -27,6 +27,8 @@ Projekt ma na celu usprawnienie wykonywania diagnostyki i napraw i stać się ź
 - LangChain
 - LangGraph
 - LangSmith
+- SQLite
+- ChromaDB
 
 
 Planowane techniki:
@@ -76,3 +78,19 @@ Zdecydowaliśmy się ograniczyć dyskusję pomiędzy modelami GPT i Claude wył�
 W przypadku dekodowania VIN dane pochodzą z zewnętrznych źródeł, dlatego dodatkowa dyskusja modeli nie jest konieczna.
 
 Zmiana ma na celu ograniczenie kosztów wykorzystania API, skrócenie czasu odpowiedzi oraz uproszczenie architektury aplikacji.
+
+
+
+###Moduł diagnostyczny i jego baza wiedzy
+
+Moduł diagnostyczny wykorzystuje agenta AI wyposażonego w dwa narzędzia umożliwiające pozyskiwanie informacji:
+
+SQLite – baza kodów błędów DTC, umożliwiająca wyszukiwanie informacji o błędach z uwzględnieniem producenta pojazdu.
+
+ChromaDB – wektorowa baza wiedzy wykorzystywana w mechanizmie RAG do wyszukiwania informacji o objawach, możliwych przyczynach usterek oraz sposobach ich diagnostyki.
+
+Agent samodzielnie wybiera odpowiednie narzędzie na podstawie zapytania użytkownika.
+Zastosowanie dwóch różnych baz danych wynika z charakteru przechowywanych informacji. SQLite umożliwia dokładne wyszukiwanie kodów błędów, natomiast ChromaDB pozwala na wyszukiwanie semantyczne w dokumentach zawierających wiedzę motoryzacyjną.
+
+Do generowania embeddingów wykorzystano model text-embedding-3-small. Baza wektorowa jest przechowywana lokalnie, dzięki czemu nie ma konieczności ponownego generowania embeddingów wszystkich dokumentów przy każdym uruchomieniu aplikacji.
+
