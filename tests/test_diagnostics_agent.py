@@ -1,10 +1,17 @@
-
 from ai.diagnostics_agent import run_diagnostics_agent
 
+human_message = """
+Volkswagen Passat B7 2.0 TDI.
+Silnik traci moc podczas przyspieszania.
+Pojawia się błąd P0299.
+"""
 
-message = "Podczas hamowania słyszę piszczenie. Co może być przyczyną i co powinienem sprawdzić?"
+initial_diagnosis, retrieved_data = run_diagnostics_agent(
+    human_message
+)
 
-response = run_diagnostics_agent(message)
+print("\n========== INITIAL DIAGNOSIS ==========\n")
+print(initial_diagnosis)
 
-print("\nOdpowiedź agenta diagnostycznego:")
-print(response)
+print("\n========== RETRIEVED DATA ==========\n")
+print(retrieved_data)

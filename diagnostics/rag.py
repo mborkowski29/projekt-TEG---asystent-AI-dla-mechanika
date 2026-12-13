@@ -4,8 +4,12 @@ from langchain_openai import OpenAIEmbeddings
 from langchain_chroma import Chroma
 from langchain.tools import tool
 
+from dotenv import load_dotenv
+
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+load_dotenv()
 
 DOCUMENTS_PATH = Path(__file__).resolve().parent / "documents"
 

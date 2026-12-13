@@ -52,15 +52,16 @@ diagnostics_agent = create_agent(
 )
 
 
-def run_diagnostics_agent(message: str) -> str:
+def run_diagnostics_agent(message: str) -> tuple[str, str]:
     """
-    Uruchamia agenta diagnostycznego i zwraca odpowiedź.
+    Uruchamia agenta diagnostycznego i zwraca diagnozę
+    oraz dane pobrane przez narzędzia.
 
     Args:
         message: Wiadomość użytkownika dotycząca problemu z samochodem.
 
     Returns:
-        Odpowiedź agenta diagnostycznego.
+        Wstępna diagnoza oraz dane źródłowe.
     """
 
     response = diagnostics_agent.invoke({
@@ -69,10 +70,15 @@ def run_diagnostics_agent(message: str) -> str:
         ]
     })
 
-    #return response["messages"][-1].content
-    for message in response["messages"]:
-        if message.type == "tool":
-            print("\nWykorzystane narzędzie:", message.name)
-            print("Dane z bazy:", message.content)
+    retrieved_data = []
 
-    return response["messages"][-1].content
+    for tool_message in response["messages"]:
+        if tool_message.type == "tool":
+            retrieved_data.append(
+                f"Tool: {tool_message.name}\n"
+                f"Data: {tool_message.content}"
+            )
+
+    initial_diagnosis = response["messages"][-1].content
+
+    return initial_diagnosis, "\n\n".join(retrieved_data)
