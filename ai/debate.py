@@ -4,6 +4,7 @@ import os
 from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
+from langchain_core.runnables import RunnableParallel, RunnableLambda
 
 load_dotenv()
 
@@ -102,6 +103,26 @@ def get_response(model, system_message, human_message):
 
     return response.content
 
+def get_parallel_responses(system_message, gpt_context, claude_context):
+    parallel = RunnableParallel(
+        gpt=RunnableLambda(
+            lambda context: get_response(
+                gpt_model, system_message, context["gpt"]
+            )
+        ),
+        claude=RunnableLambda(
+            lambda context: get_response(
+                claude_model, system_message, context["claude"]
+            )
+        )
+    )
+
+    responses = parallel.invoke({
+        "gpt": gpt_context,
+        "claude": claude_context
+    })
+
+    return responses["gpt"], responses["claude"]
 
 def run_debate(human_message, initial_diagnosis, retrieved_data):
     context = f"""
@@ -117,12 +138,10 @@ def run_debate(human_message, initial_diagnosis, retrieved_data):
 
     # Round 1 - independent analysis
 
-    gpt_analysis = get_response(
-        gpt_model, initial_analysis_prompt, context
-    )
-
-    claude_analysis = get_response(
-        claude_model, initial_analysis_prompt, context
+    gpt_analysis, claude_analysis = get_parallel_responses(
+        initial_analysis_prompt,
+        context,
+        context
     )
 
     #reviewing
@@ -141,12 +160,10 @@ def run_debate(human_message, initial_diagnosis, retrieved_data):
     {gpt_analysis}
     """
 
-    gpt_review = get_response(
-        gpt_model, peer_review_prompt, gpt_review_context
-    )
-
-    claude_review = get_response(
-        claude_model, peer_review_prompt, claude_review_context
+    gpt_review, claude_review = get_parallel_responses(
+        peer_review_prompt,
+        gpt_review_context,
+        claude_review_context
     )
 
         # Round 3 - revision of conclusions
@@ -171,12 +188,10 @@ def run_debate(human_message, initial_diagnosis, retrieved_data):
     {gpt_review}
     """
 
-    gpt_revision = get_response(
-        gpt_model, revision_prompt, gpt_revision_context
-    )
-
-    claude_revision = get_response(
-        claude_model, revision_prompt, claude_revision_context
+    gpt_revision, claude_revision = get_parallel_responses(
+        revision_prompt,
+        gpt_revision_context,
+        claude_revision_context
     )
 
     return (
@@ -225,3 +240,5 @@ Your response will be processed by a summarizing AI model.
 
 Respond in the user's language.
 """
+
+
