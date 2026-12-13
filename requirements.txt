@@ -125,3 +125,5 @@ websocket-client==1.9.2
 websockets==17.4
 xxhash==4.1.0
 zstandard==0.26.0
+langchain-chroma
+langchain-text-splitters
