@@ -4,6 +4,7 @@ from langchain.agents import create_agent
 from langchain_openai import ChatOpenAI
 from diagnostics.knowledge_base import search_dtc_tool
 from diagnostics.rag import search_knowledge_tool
+from diagnostics.web_search import web_search_tool
 
 load_dotenv()
 
@@ -29,7 +30,10 @@ Zasady:
 Zasady korzystania z narzędzi:
 - Używaj search_dtc_tool, gdy użytkownik podaje kod błędu OBD2.
 - Używaj search_knowledge_tool, gdy użytkownik opisuje objawy lub problemy z samochodem.
-- W razie potrzeby możesz użyć obu narzędzi.
+- Używaj web_search_tool, gdy potrzebujesz dodatkowych informacji z internetu,
+  których nie ma w lokalnej bazie wiedzy, lub gdy potrzebujesz aktualnych informacji.
+- Wyszukuj informacje w języku polskim lub angielskim.
+- W razie potrzeby możesz użyć kilku narzędzi podczas jednej diagnostyki.
 - Nie wywołuj narzędzi, jeśli nie są potrzebne do udzielenia odpowiedzi.
 
 Zasady dotyczące informacji:
@@ -47,7 +51,7 @@ Bezpieczeństwo:
 
 diagnostics_agent = create_agent(
     model=model,
-    tools=[search_dtc_tool, search_knowledge_tool],
+    tools=[search_dtc_tool, search_knowledge_tool, web_search_tool],
     system_prompt=SYSTEM_PROMPT
 )
 
