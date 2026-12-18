@@ -69,7 +69,7 @@ diagnostics_agent = create_agent(
 )
 
 
-def run_diagnostics_agent(message: str) -> tuple[str, str]:
+def run_diagnostics_agent(message: list) -> tuple[str, str]:
     """
     Uruchamia agenta diagnostycznego i zwraca diagnozę
     oraz dane pobrane przez narzędzia.
@@ -82,9 +82,7 @@ def run_diagnostics_agent(message: str) -> tuple[str, str]:
     """
 
     response = diagnostics_agent.invoke({
-        "messages": [
-            {"role": "user", "content": message}
-        ]
+        "messages": message
     })
 
     retrieved_data = []

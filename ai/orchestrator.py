@@ -32,12 +32,16 @@ Examples:
 """
 
 
-def classify_message(human_message):
-    messages = [
-        SystemMessage(system_message),
-        HumanMessage(human_message),
+def classify_message(messages):
+    """
+    Klasyfikuje zadanie na podstawie całej historii rozmowy.
+    """
+
+    conversation = [
+        SystemMessage(content=system_message),
+        *messages
     ]
 
-    response = orchestrator.invoke(messages)
+    response = orchestrator.invoke(conversation)
 
     return response.task

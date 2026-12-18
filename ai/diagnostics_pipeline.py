@@ -9,25 +9,26 @@ from diagnostics.source_filter import filter_tavily_results
 from diagnostics.web_search import web_search_tool, build_search_query
 
 
-def run_diagnostics_pipeline(human_message: str) -> str:
+def run_diagnostics_pipeline(human_message: str, messages: list) -> str:
     """
-    Uruchamia kompletny proces diagnostyki samochodowej.
-
-    Etapy:
-    1. Wstępna diagnoza i lokalna baza wiedzy.
-    2. Wyszukiwanie internetowe.
-    3. Filtrowanie źródeł.
-    4. Debata modeli GPT i Claude.
-    5. Przygotowanie końcowej odpowiedzi.
+    Uruchamia kompletny proces diagnostyki samochodowej
+    z uwzględnieniem historii rozmowy.
     """
 
-    # Etap 1 - wstępna diagnoza.
+    # Zebranie wiadomości użytkownika z bieżącej rozmowy.
+    conversation_context = "\n".join(
+        message.content
+        for message in messages
+        if message.type == "human"
+    )
+
+    # Etap 1 - wstępna diagnoza i lokalna baza wiedzy.
     initial_diagnosis, retrieved_data = run_diagnostics_agent(
-        human_message
+        messages
     )
 
     # Etap 2 - przygotowanie zapytania do wyszukiwarki.
-    search_query = build_search_query(human_message)
+    search_query = build_search_query(conversation_context)
 
     print("\n========== ZAPYTANIE TAVILY ==========\n")
     print(search_query)
@@ -50,7 +51,7 @@ def run_diagnostics_pipeline(human_message: str) -> str:
     # Etap 4 - filtrowanie źródeł.
     filtered_data = filter_tavily_results(
         retrieved_data,
-        human_message
+        conversation_context
     )
 
     print("\n========== PRZEFILTROWANE ŹRÓDŁA ==========\n")
@@ -65,14 +66,14 @@ def run_diagnostics_pipeline(human_message: str) -> str:
         gpt_revision,
         claude_revision
     ) = run_debate(
-        human_message,
+        conversation_context,
         initial_diagnosis,
         filtered_data
     )
 
     # Etap 6 - przygotowanie końcowej odpowiedzi.
     final_response = run_summarizer(
-        human_message,
+        conversation_context,
         initial_diagnosis,
         filtered_data,
         gpt_revision,

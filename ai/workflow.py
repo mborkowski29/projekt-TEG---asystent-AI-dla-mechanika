@@ -1,33 +1,54 @@
-from typing import TypedDict, Literal
+
+from typing import Literal
+from langchain_core.messages import AIMessage
+from langgraph.graph import END, START, StateGraph, MessagesState
+from langgraph.checkpoint.memory import MemorySaver
+
 from ai.orchestrator import classify_message
 from ai.other import run_other
 from ai.diagnostics_pipeline import run_diagnostics_pipeline
 from vin.vin_handler import handle_vin
-from langgraph.graph import END, START, StateGraph
 
-class State(TypedDict):
+
+class State(MessagesState):
     human_message: str
     task: str
     response: str
 
+
 def classify(state: State):
-    return {"task": classify_message(state["human_message"])}
+    return {"task": classify_message(state["messages"])}
 
 
 def vin(state: State):
-    return {"response": handle_vin(state["human_message"])}
+    response = handle_vin(state["human_message"])
+    return {
+        "response": response,
+        "messages": [AIMessage(content=response)]
+    }
 
 
 def diagnostics(state: State):
-    return {"response": run_diagnostics_pipeline(state["human_message"])}
+    response = run_diagnostics_pipeline(
+        state["human_message"],
+        state["messages"]
+    )
+    return {
+        "response": response,
+        "messages": [AIMessage(content=response)]
+    }
 
 
 def other(state: State):
-    return {"response": run_other(state["human_message"])} 
+    response = run_other(state["human_message"])
+    return {
+        "response": response,
+        "messages": [AIMessage(content=response)]
+    }
+
 
 def route(state: State) -> Literal["vin", "diagnostics", "other"]:
     return state["task"]
-
 
 
 builder = StateGraph(State)
@@ -45,4 +66,7 @@ builder.add_edge("vin", END)
 builder.add_edge("diagnostics", END)
 builder.add_edge("other", END)
 
-graph = builder.compile()
+# Zapamiętywanie stanu rozmowy.
+memory = MemorySaver()
+
+graph = builder.compile(checkpointer=memory)
