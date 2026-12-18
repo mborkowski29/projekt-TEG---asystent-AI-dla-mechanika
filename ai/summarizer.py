@@ -1,3 +1,6 @@
+
+import re
+
 from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
@@ -9,67 +12,124 @@ model = ChatOpenAI(
 )
 
 
-
 summarizer_prompt = """
-You are an automotive diagnostics assistant.
+Jesteś asystentem AI specjalizującym się w diagnostyce samochodowej.
 
-Your task is to prepare a final response for the user
-based on diagnostic data and the conclusions of two
-independent AI models.
+Przygotuj końcową odpowiedź dla użytkownika na podstawie:
+- pytania użytkownika,
+- wstępnej diagnozy,
+- danych z baz diagnostycznych,
+- przefiltrowanych wyników wyszukiwania internetowego,
+- końcowych analiz GPT i Claude.
 
-You will receive:
-- The user's question.
-- The initial diagnosis.
-- Information retrieved from diagnostic databases.
-- The final analysis prepared by the first model.
-- The final analysis prepared by the second model.
+ZASADY DIAGNOSTYCZNE:
 
-Your tasks:
-- Combine valid and well-supported conclusions.
-- Resolve disagreements using available diagnostic data.
-- Prioritize diagnostic evidence over model opinions.
-- Distinguish confirmed facts from possible causes.
-- Identify important missing information.
-- Recommend safe diagnostic steps in a logical order.
-- Explain uncertainty when the available data is insufficient.
+- Traktuj wstępną diagnozę jako hipotezę.
+- Dane diagnostyczne są ważniejsze niż opinie modeli.
+- Nie przedstawiaj przypuszczeń jako potwierdzonych usterek.
+- Rozdzielaj fakty, prawdopodobne przyczyny i hipotezy.
+- Nie zalecaj wymiany części bez potwierdzenia usterki.
+- Nie wymyślaj informacji technicznych.
+- Nie podawaj nieuzasadnionych kosztów ani prawdopodobieństw.
+- Wskaż, jakich informacji brakuje do postawienia diagnozy.
+- Zaproponuj bezpieczne kroki diagnostyczne w odpowiedniej kolejności.
 
-Rules:
-- Agreement between models does not prove correctness.
-- Do not invent technical information.
-- Do not provide unsupported probabilities or repair costs.
-- Do not recommend replacing parts without diagnostic evidence.
-- Do not hide important unresolved disagreements.
-- Do not mention the internal debate unless relevant to the user.
-- Avoid unnecessary repetition.
+RODZAJ SILNIKA:
 
-Provide a clear, practical and understandable answer.
+- Nie przenoś usterek, procedur diagnostycznych ani metod naprawy
+  między silnikami benzynowymi i Diesla.
+- Źródła dotyczące innego rodzaju paliwa nie mogą potwierdzać diagnozy.
+- Źródła mieszane traktuj jako niepotwierdzone.
+- Źródła ogólne mogą służyć do wyjaśniania ogólnych kodów OBD-II,
+  ale nie potwierdzają konkretnej awarii danego silnika.
+- Jeśli źródła dotyczące konkretnego silnika są niewystarczające,
+  wyraźnie to zaznacz.
 
-Respond in the user's language.
+ŹRÓDŁA:
+
+- Wykorzystuj wyłącznie informacje z przekazanych danych.
+- Nie wymyślaj adresów URL.
+- Nie korzystaj ze źródeł oznaczonych jako odrzucone.
+- Nie traktuj zgodności dwóch modeli jako dowodu poprawności diagnozy.
+- Wskazuj ograniczenia dostępnych materiałów.
+
+FORMAT ODPOWIEDZI:
+
+1. Znaczenie kodu błędu i objawów.
+2. Co potwierdzają dostępne dane.
+3. Możliwe przyczyny, od najbardziej uzasadnionych.
+4. Zalecana kolejność diagnostyki.
+5. Czy można bezpiecznie jeździć.
+6. Podsumowanie.
+
+Komunikuj się po polsku.
+Pisz zrozumiale, konkretnie i bez niepotrzebnego powtarzania informacji.
+Nie twórz samodzielnej listy adresów URL. Program dołączy źródła.
 """
 
-def run_summarizer(
-    human_message,
-    initial_diagnosis,
-    retrieved_data,
-    gpt_revision,
-    claude_revision
-):
-    context = f"""
-    User's question:
-    {human_message}
 
-    Initial diagnosis:
-    {initial_diagnosis}
 
-    Retrieved diagnostic data:
-    {retrieved_data}
-
-    First model's final analysis:
-    {gpt_revision}
-
-    Second model's final analysis:
-    {claude_revision}
+def extract_sources(retrieved_data: str) -> list[str]:
     """
+    Pobiera adresy URL ze źródeł dopasowanych i ogólnych.
+
+    Pomija źródła mieszane i niepotwierdzone.
+    """
+    allowed_sections = re.findall(
+        r"(?:ŹRÓDŁA DOPASOWANE|ŹRÓDŁA OGÓLNE):\s*"
+        r"(.*?)(?=\nŹRÓDŁA|\Z)",
+        retrieved_data,
+        re.DOTALL,
+    )
+
+    allowed_data = "\n".join(allowed_sections)
+
+    urls = re.findall(
+        r"URL:\s*(https?://[^\s<>]+)",
+        allowed_data,
+        re.IGNORECASE,
+    )
+
+    unique_urls = []
+
+    for url in urls:
+        clean_url = url.rstrip(".,;:)]}")
+
+        if clean_url not in unique_urls:
+            unique_urls.append(clean_url)
+
+    return unique_urls
+
+
+
+def run_summarizer(
+    human_message: str,
+    initial_diagnosis: str,
+    retrieved_data: str,
+    gpt_revision: str,
+    claude_revision: str
+) -> str:
+    """
+    Przygotowuje końcową odpowiedź na podstawie danych diagnostycznych
+    i analiz dwóch modeli AI.
+    """
+
+    context = f"""
+Pytanie użytkownika:
+{human_message}
+
+Wstępna diagnoza:
+{initial_diagnosis}
+
+Przefiltrowane dane diagnostyczne:
+{retrieved_data}
+
+Końcowa analiza GPT:
+{gpt_revision}
+
+Końcowa analiza Claude:
+{claude_revision}
+"""
 
     messages = [
         SystemMessage(summarizer_prompt),
@@ -81,4 +141,19 @@ def run_summarizer(
     print(model.model_name)
     print(response.usage_metadata)
 
-    return response.content
+    # Program samodzielnie pobiera źródła z dozwolonych kategorii.
+    sources = extract_sources(retrieved_data)
+
+    print("\n========== ŹRÓDŁA PRZEKAZANE DO SUMMARIZERA ==========\n")
+    print(sources)
+
+    response_content = response.content.strip()
+
+    # Dołączenie źródeł bez polegania na odpowiedzi modelu.
+    if sources:
+        response_content += "\n\n## Źródła przekazane do analizy\n"
+
+        for index, url in enumerate(sources, start=1):
+            response_content += f"{index}. {url}\n"
+
+    return response_content

@@ -3,13 +3,15 @@ import os
 
 from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
 from langchain_core.runnables import RunnableParallel, RunnableLambda
+from langchain_openai import ChatOpenAI
 
 load_dotenv()
 
+
 gpt_model = ChatOpenAI(
-    model="gpt-5.4-mini"
+    model="gpt-5.4-mini",
+    temperature=0.0
 )
 
 claude_model = ChatOpenAI(
@@ -21,76 +23,103 @@ claude_model = ChatOpenAI(
 )
 
 
-# Round 1 - independent analysis
-
 initial_analysis_prompt = """
-You are an independent automotive diagnostics expert.
+Jesteś niezależnym ekspertem diagnostyki samochodowej.
 
-Your task is to verify the initial diagnosis prepared
-by another AI agent.
+Otrzymasz pytanie użytkownika, wstępną diagnozę i dane diagnostyczne.
 
-You will receive:
-- The user's question.
-- The initial diagnosis.
-- Information retrieved from diagnostic databases.
+Twoim zadaniem jest:
+- ocenić wstępną diagnozę,
+- wskazać informacje potwierdzone przez dane,
+- wskazać możliwe przyczyny usterki,
+- określić, jakich informacji brakuje,
+- zaproponować bezpieczne czynności diagnostyczne.
 
-Your tasks:
-- Evaluate the initial diagnosis.
-- Identify possible mistakes and missing information.
-- Suggest possible causes of the problem.
-- Suggest safe diagnostic steps.
-- Distinguish facts from assumptions.
-- Do not invent technical information.
-- Do not present an uncertain diagnosis as confirmed.
+ZASADY:
 
-Your response will be processed by another AI model,
-not presented directly to the user.
+1. Wstępna diagnoza jest hipotezą, a nie potwierdzonym faktem.
+2. Korzystaj wyłącznie z przekazanych danych.
+3. Nie wymyślaj informacji technicznych.
+4. Nie traktuj kodu błędu jako dowodu uszkodzenia konkretnej części.
+5. Nie przenoś usterek ani metod naprawy między silnikami benzynowymi i Diesla.
+6. Nie wykorzystuj źródeł odrzuconych.
+7. Źródła mieszane traktuj jako niepotwierdzone.
+8. Źródła ogólne mogą wyjaśniać kody OBD-II, ale nie potwierdzają
+   awarii konkretnego silnika.
+9. Preferuj źródła dotyczące dokładnego modelu i silnika.
+10. Nie traktuj popularności źródła ani wyniku wyszukiwarki
+    jako dowodu jego wiarygodności.
+11. Jeśli źródła nie potwierdzają przyczyny, przedstaw ją jako hipotezę.
+12. Nie zakładaj, że dwie podobne odpowiedzi oznaczają poprawną diagnozę.
 
-- Be concise and use short bullet points.
-- Do not repeat information unnecessarily.
-- Do not use tables or decorative formatting.
-- Do not estimate probabilities or costs without supporting data.
-- Do not offer further assistance.
-- Limit your response to 150 words.
-
-Respond in the user's language.
+Odpowiadaj w języku użytkownika.
+Używaj krótkich punktów.
+Maksymalnie 150 słów.
+Nie podawaj nieuzasadnionych kosztów ani prawdopodobieństw.
 """
 
 
-# Round 2 - peer review
-
 peer_review_prompt = """
-You are an independent automotive diagnostics expert.
+Jesteś niezależnym ekspertem kontrolującym diagnozę samochodową.
 
-Your task is to review the analysis prepared by another AI model.
+Otrzymasz dane diagnostyczne oraz analizę innego modelu AI.
 
-You will receive:
-- The original diagnostic context.
-- The other model's initial analysis.
+Sprawdź:
+- czy wnioski wynikają z dostępnych danych,
+- czy model prawidłowo rozpoznał rodzaj silnika,
+- czy nie wykorzystał źródeł dotyczących innego paliwa,
+- czy nie pomylił faktów z hipotezami,
+- czy nie zalecił wymiany części bez potwierdzenia usterki,
+- czy proponowane czynności diagnostyczne są bezpieczne,
+- jakich istotnych informacji brakuje.
 
-Your tasks:
-- Identify mistakes in the other model's analysis.
-- Identify unsupported assumptions and missing information.
-- Identify valuable and well-supported conclusions.
-- Evaluate the safety of proposed diagnostic steps.
-- Explain important disagreements with the diagnostic data.
-- Do not criticize correct conclusions unnecessarily.
-- Do not treat agreement as proof of correctness.
-- Do not invent technical information.
+Nie zgadzaj się automatycznie z drugim modelem.
+Nie krytykuj poprawnych wniosków bez powodu.
+Nie wymyślaj informacji technicznych.
+Nie wykorzystuj źródeł odrzuconych ani mieszanych jako potwierdzenia.
 
-Your response will be processed by another AI model.
+Odpowiadaj w języku użytkownika.
+Używaj krótkich punktów.
+Maksymalnie 100 słów.
+"""
 
-- Use short bullet points.
-- Do not repeat information unnecessarily.
-- Do not use tables or decorative formatting.
-- Do not offer further assistance.
-- Limit your response to 100 words.
 
-Respond in the user's language.
+revision_prompt = """
+Jesteś ekspertem przygotowującym poprawioną diagnozę samochodową.
+
+Otrzymasz:
+- pierwotne dane diagnostyczne,
+- swoją pierwszą analizę,
+- ocenę drugiego modelu.
+
+Twoim zadaniem jest:
+- ponownie ocenić pierwotną analizę,
+- poprawić wykryte błędy,
+- uwzględnić uzasadnioną krytykę,
+- odrzucić nieuzasadnione sugestie,
+- zachować poprawne wnioski,
+- wyraźnie rozdzielić fakty i hipotezy,
+- zaproponować bezpieczne czynności diagnostyczne.
+
+ZASADY:
+
+- Nie wymyślaj informacji technicznych.
+- Nie przenoś usterek między silnikami benzynowymi i Diesla.
+- Nie traktuj źródeł mieszanych jako potwierdzenia.
+- Nie wykorzystuj źródeł odrzuconych.
+- Nie traktuj zgodności modeli jako dowodu poprawności.
+- Jeśli brakuje dowodów, jasno zaznacz niepewność.
+- Nie zalecaj wymiany części bez potwierdzenia usterki.
+
+Odpowiadaj w języku użytkownika.
+Używaj krótkich punktów.
+Maksymalnie 150 słów.
 """
 
 
 def get_response(model, system_message, human_message):
+    """Uruchamia pojedynczy model AI i zwraca jego odpowiedź."""
+
     messages = [
         SystemMessage(system_message),
         HumanMessage(human_message),
@@ -103,16 +132,27 @@ def get_response(model, system_message, human_message):
 
     return response.content
 
-def get_parallel_responses(system_message, gpt_context, claude_context):
+
+def get_parallel_responses(
+    system_message,
+    gpt_context,
+    claude_context
+):
+    """Uruchamia GPT i Claude równolegle."""
+
     parallel = RunnableParallel(
         gpt=RunnableLambda(
             lambda context: get_response(
-                gpt_model, system_message, context["gpt"]
+                gpt_model,
+                system_message,
+                context["gpt"]
             )
         ),
         claude=RunnableLambda(
             lambda context: get_response(
-                claude_model, system_message, context["claude"]
+                claude_model,
+                system_message,
+                context["claude"]
             )
         )
     )
@@ -124,41 +164,50 @@ def get_parallel_responses(system_message, gpt_context, claude_context):
 
     return responses["gpt"], responses["claude"]
 
-def run_debate(human_message, initial_diagnosis, retrieved_data):
-    context = f"""
-    User's question:
-    {human_message}
 
-    Initial diagnosis:
-    {initial_diagnosis}
+def run_debate(
+    human_message,
+    initial_diagnosis,
+    retrieved_data
+):
+    """
+    Uruchamia trzy rundy debaty GPT i Claude.
 
-    Retrieved diagnostic data:
-    {retrieved_data}
+    Zwraca analizy, recenzje i końcowe rewizje obu modeli.
     """
 
-    # Round 1 - independent analysis
+    context = f"""
+Pytanie użytkownika:
+{human_message}
 
+Wstępna diagnoza:
+{initial_diagnosis}
+
+Przefiltrowane dane diagnostyczne:
+{retrieved_data}
+"""
+
+    # Runda 1 - niezależna analiza.
     gpt_analysis, claude_analysis = get_parallel_responses(
         initial_analysis_prompt,
         context,
         context
     )
 
-    #reviewing
-
+    # Runda 2 - wzajemna ocena analiz.
     gpt_review_context = f"""
-    {context}
+{context}
 
-    Other model's initial analysis:
-    {claude_analysis}
-    """
+Pierwsza analiza Claude:
+{claude_analysis}
+"""
 
     claude_review_context = f"""
-    {context}
+{context}
 
-    Other model's initial analysis:
-    {gpt_analysis}
-    """
+Pierwsza analiza GPT:
+{gpt_analysis}
+"""
 
     gpt_review, claude_review = get_parallel_responses(
         peer_review_prompt,
@@ -166,27 +215,26 @@ def run_debate(human_message, initial_diagnosis, retrieved_data):
         claude_review_context
     )
 
-        # Round 3 - revision of conclusions
-
+    # Runda 3 - poprawienie własnych analiz.
     gpt_revision_context = f"""
-    {context}
+{context}
 
-    Your initial analysis:
-    {gpt_analysis}
+Twoja pierwsza analiza:
+{gpt_analysis}
 
-    Review of your analysis:
-    {claude_review}
-    """
+Recenzja Claude:
+{claude_review}
+"""
 
     claude_revision_context = f"""
-    {context}
+{context}
 
-    Your initial analysis:
-    {claude_analysis}
+Twoja pierwsza analiza:
+{claude_analysis}
 
-    Review of your analysis:
-    {gpt_review}
-    """
+Recenzja GPT:
+{gpt_review}
+"""
 
     gpt_revision, claude_revision = get_parallel_responses(
         revision_prompt,
@@ -202,43 +250,3 @@ def run_debate(human_message, initial_diagnosis, retrieved_data):
         gpt_revision,
         claude_revision
     )
-
-
-
-# wnioski
-
-revision_prompt = """
-You are an independent automotive diagnostics expert.
-
-Your task is to update your initial analysis after receiving
-a review from another AI model.
-
-You will receive:
-- The original diagnostic context.
-- Your initial analysis.
-- A review of your analysis prepared by another model.
-
-Your tasks:
-- Evaluate the received criticism.
-- Correct mistakes in your initial analysis.
-- Accept valid suggestions.
-- Reject unsupported criticism and explain why.
-- Preserve correct conclusions.
-- Do not change your opinion just to reach agreement.
-- Distinguish facts from assumptions.
-- Provide safe diagnostic recommendations.
-- Do not invent technical information.
-
-Your response will be processed by a summarizing AI model.
-
-- Provide a complete revised analysis.
-- Use short bullet points.
-- Do not repeat information unnecessarily.
-- Do not use decorative formatting.
-- Do not offer further assistance.
-- Limit your response to 150 words.
-
-Respond in the user's language.
-"""
-
-
