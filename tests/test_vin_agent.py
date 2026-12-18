@@ -1,8 +1,16 @@
-from ai.vin_agent import run_vin_agent
+from vin.vin_handler import handle_vin
 
-message = "Sprawdź samochód o numerze VIN 1HGCM82633A004352"
+messages = [
+    "Sprawdź samochód o numerze VIN 1HGCM82633A004352",
+    "Chcę sprawdzić mój samochód po VIN",
+    "Rozkoduj VIN 12345",
+    "Rozkoduj VIN 1HGCM82633A00435I",
+    "Jaki silnik ma samochód o VIN 1HGCM82633A004352?"
+]
 
-result = run_vin_agent(message)
+for message in messages:
+    print("\n========== USER ==========")
+    print(message)
 
-print("\nOdpowiedź agenta VIN:")
-print(result)
+    print("\n========== VIN AGENT ==========")
+    print(handle_vin(message))
