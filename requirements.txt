@@ -127,3 +127,4 @@ xxhash==4.1.0
 zstandard==0.26.0
 langchain-chroma
 langchain-text-splitters
+langchain-tavily
