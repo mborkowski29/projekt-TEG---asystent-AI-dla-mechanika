@@ -13,3 +13,6 @@ __pycache__/
 # IDE
 .vscode/
 .idea/
+
+#baza wekotrowa CHromaBD
+diagnostics/data/chroma_db/
