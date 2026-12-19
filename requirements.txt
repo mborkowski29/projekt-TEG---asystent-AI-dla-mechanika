@@ -128,3 +128,4 @@ zstandard==0.26.0
 langchain-chroma
 langchain-text-splitters
 langchain-tavily
+streamlit==1.68.0
