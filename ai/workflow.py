@@ -7,6 +7,7 @@ from langgraph.checkpoint.memory import MemorySaver
 from ai.orchestrator import classify_message
 from ai.other import run_other
 from ai.diagnostics_pipeline import run_diagnostics_pipeline
+from ai.debate import run_selected_model
 from vin.vin_handler import handle_vin
 
 
@@ -14,6 +15,7 @@ class State(MessagesState):
     human_message: str
     task: str
     response: str
+    selected_model: str
 
 
 def classify(state: State):
@@ -29,13 +31,33 @@ def vin(state: State):
 
 
 def diagnostics(state: State):
-    response = run_diagnostics_pipeline(
+    selected_model = state.get("selected_model")
+
+    # Jeśli model został już wybrany, kontynuujemy rozmowę.
+    if selected_model:
+        response = run_selected_model(
+            selected_model,
+            state["messages"]
+        )
+
+        return {
+            "response": response,
+            "messages": [AIMessage(content=response)]
+        }
+
+    # Pierwsza diagnoza - uruchamiamy pełny pipeline.
+    final_response, selected_model = run_diagnostics_pipeline(
         state["human_message"],
         state["messages"]
     )
+
+    print("\n========== MODEL WYBRANY DO DALSZEJ ROZMOWY ==========\n")
+    print(selected_model)
+
     return {
-        "response": response,
-        "messages": [AIMessage(content=response)]
+        "response": final_response,
+        "selected_model": selected_model,
+        "messages": [AIMessage(content=final_response)]
     }
 
 

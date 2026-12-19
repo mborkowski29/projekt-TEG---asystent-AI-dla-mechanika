@@ -9,7 +9,7 @@ from diagnostics.source_filter import filter_tavily_results
 from diagnostics.web_search import web_search_tool, build_search_query
 
 
-def run_diagnostics_pipeline(human_message: str, messages: list) -> str:
+def run_diagnostics_pipeline(human_message: str, messages: list) -> tuple[str, str]:
     """
     Uruchamia kompletny proces diagnostyki samochodowej
     z uwzględnieniem historii rozmowy.
@@ -72,7 +72,7 @@ def run_diagnostics_pipeline(human_message: str, messages: list) -> str:
     )
 
     # Etap 6 - przygotowanie końcowej odpowiedzi.
-    final_response = run_summarizer(
+    final_response, selected_model = run_summarizer(
         conversation_context,
         initial_diagnosis,
         filtered_data,
@@ -80,4 +80,4 @@ def run_diagnostics_pipeline(human_message: str, messages: list) -> str:
         claude_revision
     )
 
-    return final_response
+    return final_response, selected_model

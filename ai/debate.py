@@ -250,3 +250,49 @@ Recenzja GPT:
         gpt_revision,
         claude_revision
     )
+
+def run_selected_model(selected_model: str, messages: list):
+    """
+    Uruchamia wybrany model AI do dalszej rozmowy z użytkownikiem.
+    Wykorzystuje historię wcześniejszej rozmowy.
+    """
+
+    models = {
+        "gpt": gpt_model,
+        "claude": claude_model
+    }
+
+    model = models.get(selected_model)
+
+    if model is None:
+        raise ValueError("Nieznany model wybrany do dalszej rozmowy.")
+
+    system_prompt = """
+Jesteś asystentem diagnostyki samochodowej.
+
+Kontynuujesz rozmowę z użytkownikiem na podstawie wcześniejszej
+diagnozy i historii rozmowy.
+
+ZASADY:
+- Uwzględniaj wcześniejsze wiadomości użytkownika i swoje odpowiedzi.
+- Nie rozpoczynaj ponownie całej debaty diagnostycznej.
+- Nie wymyślaj informacji technicznych.
+- Rozróżniaj fakty od hipotez.
+- Nie zalecaj wymiany części bez potwierdzenia usterki.
+- Jeśli brakuje informacji, zadaj użytkownikowi pytanie.
+- Udzielaj konkretnych i zrozumiałych odpowiedzi.
+- Odpowiadaj w języku użytkownika.
+"""
+
+    conversation = [
+        SystemMessage(content=system_prompt),
+        *messages
+    ]
+
+    response = model.invoke(conversation)
+
+    print("\n========== DALSZA ROZMOWA ==========\n")
+    print(f"Wybrany model: {selected_model}")
+    print(response.usage_metadata)
+
+    return response.content

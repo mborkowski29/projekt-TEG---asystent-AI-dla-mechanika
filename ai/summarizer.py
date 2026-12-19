@@ -100,7 +100,53 @@ def extract_sources(retrieved_data: str) -> list[str]:
 
     return unique_urls
 
+def select_conversation_model(
+    gpt_revision: str,
+    claude_revision: str
+) -> str:
+    """
+    Wybiera model do dalszej rozmowy na podstawie jakości analiz.
+    """
 
+    selection_prompt = """
+Jesteś niezależnym oceniającym odpowiedzi modeli AI.
+
+Porównaj analizę GPT i Claude pod względem:
+- poprawności technicznej,
+- zgodności z dostępnymi informacjami,
+- jakości uzasadnienia,
+- bezpieczeństwa zaleceń,
+- przydatności dla użytkownika.
+
+Wybierz model, który lepiej poradził sobie z diagnozą.
+
+Jeśli jakość analiz jest podobna, wybierz GPT jako model domyślny.
+
+Odpowiedz wyłącznie jednym słowem:
+gpt albo claude.
+"""
+
+    messages = [
+        SystemMessage(content=selection_prompt),
+        HumanMessage(
+            content=f"""
+Analiza GPT:
+{gpt_revision}
+
+Analiza Claude:
+{claude_revision}
+"""
+        ),
+    ]
+
+    response = model.invoke(messages)
+
+    selected_model = response.content.strip().lower()
+
+    if selected_model not in {"gpt", "claude"}:
+        selected_model = "gpt"
+
+    return selected_model
 
 def run_summarizer(
     human_message: str,
@@ -108,7 +154,7 @@ def run_summarizer(
     retrieved_data: str,
     gpt_revision: str,
     claude_revision: str
-) -> str:
+) -> tuple[str, str]:
     """
     Przygotowuje końcową odpowiedź na podstawie danych diagnostycznych
     i analiz dwóch modeli AI.
@@ -156,4 +202,13 @@ Końcowa analiza Claude:
         for index, url in enumerate(sources, start=1):
             response_content += f"{index}. {url}\n"
 
-    return response_content
+    # Wybór modelu do dalszej rozmowy.
+    selected_model = select_conversation_model(
+        gpt_revision,
+        claude_revision
+    )
+
+    print("\n========== WYBRANY MODEL DO DALSZEJ ROZMOWY ==========\n")
+    print(selected_model)
+
+    return response_content, selected_model
