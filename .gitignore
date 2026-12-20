@@ -16,3 +16,6 @@ __pycache__/
 
 #baza wekotrowa CHromaBD
 diagnostics/data/chroma_db/
+
+#Przechowywanie historii rozmów lokalnie
+storage/

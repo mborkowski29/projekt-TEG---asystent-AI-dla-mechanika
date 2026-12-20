@@ -1,27 +1,25 @@
 from uuid import uuid4
+
 import streamlit as st
+import conversation_store as store
+
 from ai.workflow import graph
+
 
 MAX_CONVERSATIONS = 10
 
+
 def create_conversation():
     thread_id = str(uuid4())
-    st.session_state.conversations[thread_id] = {
-        "title": "Nowa rozmowa",
-        "messages": []
-    }
+
+    store.save_conversation(thread_id, "Nowa rozmowa")
+
     st.session_state.thread_id = thread_id
 
 
 def delete_conversation(thread_id):
     graph.checkpointer.delete_thread(thread_id)
-    del st.session_state.conversations[thread_id]
-    if not st.session_state.conversations:
-        create_conversation()
-    elif st.session_state.thread_id == thread_id:
-        st.session_state.thread_id = next(
-            reversed(st.session_state.conversations)
-        )
+    store.delete_conversation(thread_id)
 
 
 st.set_page_config(
@@ -32,22 +30,37 @@ st.set_page_config(
 st.title("Asystent AI dla mechanika")
 
 
-if "conversations" not in st.session_state:
-    st.session_state.conversations = {}
+# Initialize and load conversations
+store.initialize_database()
+
+conversations = store.load_conversations()
+
+if not conversations:
     create_conversation()
+    conversations = store.load_conversations()
 
 
+# Select conversation
+if st.session_state.get("thread_id") not in conversations:
+    st.session_state.thread_id = next(
+        reversed(conversations)
+    )
+
+
+# Sidebar
 with st.sidebar:
     st.header("Panel rozmów")
+
     st.caption(
-        f"Rozmowy: {len(st.session_state.conversations)}"
+        f"Rozmowy: {len(conversations)}"
         f"/{MAX_CONVERSATIONS}"
     )
 
     if st.button("➕ Nowa rozmowa", width="stretch"):
-        if len(st.session_state.conversations) < MAX_CONVERSATIONS:
+        if len(conversations) < MAX_CONVERSATIONS:
             create_conversation()
             st.rerun()
+
         else:
             st.warning(
                 f"Osiągnięto limit {MAX_CONVERSATIONS} rozmów. "
@@ -57,10 +70,9 @@ with st.sidebar:
     st.divider()
     st.subheader("Historia rozmów")
 
-    for thread_id, conversation in reversed(
-        st.session_state.conversations.items()
-    ):
+    for thread_id, conversation in reversed(conversations.items()):
         col1, col2 = st.columns([4, 1])
+
         is_active = thread_id == st.session_state.thread_id
 
         with col1:
@@ -84,10 +96,11 @@ with st.sidebar:
 
     st.divider()
 
-    active_conversation = st.session_state.conversations[
+    active_conversation = conversations[
         st.session_state.thread_id
     ]
 
+    # Rename conversation
     with st.expander("Zmień nazwę rozmowy"):
         with st.form(
             key=f"rename_{st.session_state.thread_id}",
@@ -97,53 +110,70 @@ with st.sidebar:
                 "Nazwa rozmowy",
                 value=active_conversation["title"]
             )
+
             if st.form_submit_button(
                 "Zapisz nazwę",
                 width="stretch"
             ):
                 if new_title.strip():
-                    active_conversation["title"] = new_title.strip()
+                    store.rename_conversation(
+                        st.session_state.thread_id,
+                        new_title.strip()
+                    )
+
                     st.rerun()
 
                 else:
                     st.warning("Nazwa nie może być pusta.")
 
 
-current_conversation = st.session_state.conversations[
-    st.session_state.thread_id
-]
+# LangGraph configuration
+config = {
+    "configurable": {
+        "thread_id": st.session_state.thread_id
+    }
+}
 
-messages = current_conversation["messages"]
 
+# Load conversation history from LangGraph
+state = graph.get_state(config)
+
+messages = state.values.get("messages", [])
+
+
+# Display conversation history
 for message in messages:
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
+
+    if message.type == "human":
+        with st.chat_message("user"):
+            st.markdown(message.content)
+
+    elif message.type == "ai":
+        with st.chat_message("assistant"):
+            st.markdown(message.content)
 
 
+# User input
 human_message = st.chat_input(
     "Opisz problem z samochodem..."
 )
+
 
 if human_message:
 
     with st.chat_message("user"):
         st.markdown(human_message)
 
-    messages.append({
-        "role": "user",
-        "content": human_message
-    })
+    # Automatically name new conversations
+    if not messages:
+        if active_conversation["title"] == "Nowa rozmowa":
+            store.rename_conversation(
+                st.session_state.thread_id,
+                human_message[:40]
+            )
 
-    if len(messages) == 1:
-        if current_conversation["title"] == "Nowa rozmowa":
-            current_conversation["title"] = human_message[:40]
-
-    config = {
-        "configurable": {
-            "thread_id": st.session_state.thread_id
-        }
-    }
-
+# Run LangGraph
+try:
     with st.spinner("Trwa analiza zapytania..."):
         result = graph.invoke(
             {
@@ -160,11 +190,12 @@ if human_message:
 
     response = result["response"]
 
-    with st.chat_message("assistant"):
-        st.markdown(response)
+except Exception as error:
+    print(f"Application error: {type(error).__name__}")
 
-    messages.append({
-        "role": "assistant",
-        "content": response
-    })
-    st.rerun()
+    st.error(
+        "Nie udało się przetworzyć zapytania. "
+        "Sprawdź połączenie internetowe lub spróbuj ponownie później."
+    )
+
+    st.stop()
