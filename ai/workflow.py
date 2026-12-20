@@ -2,7 +2,10 @@
 from typing import Literal
 from langchain_core.messages import AIMessage
 from langgraph.graph import END, START, StateGraph, MessagesState
-from langgraph.checkpoint.memory import MemorySaver
+
+import sqlite3
+from pathlib import Path
+from langgraph.checkpoint.sqlite import SqliteSaver
 
 from ai.orchestrator import classify_message
 from ai.other import run_other
@@ -89,6 +92,16 @@ builder.add_edge("diagnostics", END)
 builder.add_edge("other", END)
 
 # Zapamiętywanie stanu rozmowy.
-memory = MemorySaver()
+storage_path = Path(__file__).resolve().parent.parent / "storage"
+storage_path.mkdir(parents=True, exist_ok=True)
+
+database_path = storage_path / "stan_wykonania.db"
+
+connection = sqlite3.connect(
+    database_path,
+    check_same_thread=False
+)
+
+memory = SqliteSaver(connection)
 
 graph = builder.compile(checkpointer=memory)
