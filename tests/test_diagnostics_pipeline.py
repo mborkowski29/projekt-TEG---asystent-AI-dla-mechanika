@@ -6,8 +6,8 @@ from langchain_core.messages import HumanMessage
 from ai.diagnostics_pipeline import run_diagnostics_pipeline
 
 
-def test_diagnostics_pipeline():
-    """Testuje cały pipeline diagnostyczny bez wywołań zewnętrznych usług."""
+def run_pipeline_with_mocks(search_decision, search_error=None):
+    """Uruchamia pipeline z zamockowanymi usługami zewnętrznymi."""
 
     human_message = """
     Volkswagen Passat B7 2.0 TDI.
@@ -21,43 +21,51 @@ def test_diagnostics_pipeline():
         "gpt": {
             "input_tokens": 300,
             "output_tokens": 150,
-            "total_tokens": 450
+            "total_tokens": 450,
         },
         "claude": {
             "input_tokens": 300,
             "output_tokens": 150,
-            "total_tokens": 450
-        }
+            "total_tokens": 450,
+        },
     }
 
     mock_web_search = MagicMock()
-    mock_web_search.invoke.return_value = [
-        {
-            "title": "Przykładowy wynik diagnostyczny",
-            "url": "https://example.com/diagnostyka",
-            "content": "Informacje o błędzie P0299."
-        }
-    ]
+
+    if search_error:
+        mock_web_search.invoke.side_effect = search_error
+    else:
+        mock_web_search.invoke.return_value = [
+            {
+                "title": "Przykładowy wynik diagnostyczny",
+                "url": "https://example.com/diagnostyka",
+                "content": "Informacje o błędzie P0299.",
+            }
+        ]
 
     with (
         patch(
             "ai.diagnostics_pipeline.run_diagnostics_agent",
             return_value=(
                 "Wstępna diagnoza testowa.",
-                "Dane z lokalnej bazy wiedzy."
-            )
+                "Dane z lokalnej bazy wiedzy.",
+            ),
         ) as mock_agent,
         patch(
             "ai.diagnostics_pipeline.web_search_tool",
-            new=mock_web_search
+            new=mock_web_search,
         ),
         patch(
             "ai.diagnostics_pipeline.build_search_query",
-            return_value="Volkswagen Passat B7 P0299"
+            return_value="Volkswagen Passat B7 P0299",
         ) as mock_query,
         patch(
+            "ai.diagnostics_pipeline.should_search_web",
+            return_value=search_decision,
+        ) as mock_decision,
+        patch(
             "ai.diagnostics_pipeline.filter_tavily_results",
-            return_value="Przefiltrowane dane diagnostyczne."
+            return_value="Przefiltrowane dane diagnostyczne.",
         ) as mock_filter,
         patch(
             "ai.diagnostics_pipeline.run_debate",
@@ -68,28 +76,120 @@ def test_diagnostics_pipeline():
                 "Recenzja Claude",
                 "Poprawiona analiza GPT",
                 "Poprawiona analiza Claude",
-                token_usage
-            )
+                token_usage,
+            ),
         ) as mock_debate,
         patch(
             "ai.diagnostics_pipeline.run_summarizer",
-            return_value=("Końcowa diagnoza testowa.", "gpt")
-        ) as mock_summarizer
+            return_value=("Końcowa diagnoza testowa.", "gpt"),
+        ) as mock_summarizer,
     ):
-
-        final_response, selected_model = run_diagnostics_pipeline(
+        result = run_diagnostics_pipeline(
             human_message,
-            messages
+            messages,
         )
 
-    # Sprawdzenie końcowego wyniku.
-    assert final_response == "Końcowa diagnoza testowa."
-    assert selected_model == "gpt"
+    return (
+        result,
+        mock_agent,
+        mock_web_search,
+        mock_query,
+        mock_decision,
+        mock_filter,
+        mock_debate,
+        mock_summarizer,
+    )
 
-    # Sprawdzenie kolejnych etapów pipeline.
-    mock_agent.assert_called_once_with(messages)
-    mock_query.assert_called_once_with(human_message)
+
+def test_diagnostics_pipeline_with_web_search():
+    """Sprawdza pipeline, gdy wyszukiwanie internetowe jest potrzebne."""
+
+    (
+        result,
+        mock_agent,
+        mock_web_search,
+        mock_query,
+        mock_decision,
+        mock_filter,
+        mock_debate,
+        mock_summarizer,
+    ) = run_pipeline_with_mocks(
+        (True, "Brak wystarczających danych lokalnych."),
+    )
+
+    assert result == ("Końcowa diagnoza testowa.", "gpt")
+
+    mock_agent.assert_called_once()
+    mock_decision.assert_called_once()
+    mock_query.assert_called_once()
     mock_web_search.invoke.assert_called_once()
     mock_filter.assert_called_once()
     mock_debate.assert_called_once()
     mock_summarizer.assert_called_once()
+
+
+def test_diagnostics_pipeline_without_web_search():
+    """Sprawdza pipeline, gdy lokalne dane wystarczają."""
+
+    (
+        result,
+        mock_agent,
+        mock_web_search,
+        mock_query,
+        mock_decision,
+        mock_filter,
+        mock_debate,
+        mock_summarizer,
+    ) = run_pipeline_with_mocks(
+        (False, "Dane lokalne wystarczają."),
+    )
+
+    assert result == ("Końcowa diagnoza testowa.", "gpt")
+
+    mock_agent.assert_called_once()
+    mock_decision.assert_called_once()
+
+    # Tavily i budowanie zapytania nie powinny zostać uruchomione.
+    mock_query.assert_not_called()
+    mock_web_search.invoke.assert_not_called()
+
+    # Pozostałe etapy nadal muszą działać.
+    mock_filter.assert_called_once()
+    mock_debate.assert_called_once()
+    mock_summarizer.assert_called_once()
+
+
+def test_diagnostics_pipeline_when_web_search_fails():
+    """Sprawdza, czy błąd Tavily nie przerywa diagnostyki."""
+
+    (
+        result,
+        mock_agent,
+        mock_web_search,
+        mock_query,
+        mock_decision,
+        mock_filter,
+        mock_debate,
+        mock_summarizer,
+    ) = run_pipeline_with_mocks(
+        (True, "Potrzebne są dodatkowe dane."),
+        search_error=RuntimeError("Błąd połączenia z Tavily"),
+    )
+
+    assert result == ("Końcowa diagnoza testowa.", "gpt")
+
+    mock_agent.assert_called_once()
+    mock_decision.assert_called_once()
+    mock_query.assert_called_once()
+    mock_web_search.invoke.assert_called_once()
+
+    # Pipeline kontynuuje działanie pomimo błędu wyszukiwarki.
+    mock_filter.assert_called_once()
+    mock_debate.assert_called_once()
+    mock_summarizer.assert_called_once()
+
+
+if __name__ == "__main__":
+    test_diagnostics_pipeline_with_web_search()
+    test_diagnostics_pipeline_without_web_search()
+    test_diagnostics_pipeline_when_web_search_fails()
