@@ -1,66 +1,109 @@
+
+from unittest.mock import patch, MagicMock
+
 from ai.debate import run_debate
 from ai.summarizer import run_summarizer
 
 
-human_message = """
-Volkswagen Passat B7 2.0 TDI.
-Silnik traci moc podczas przyspieszania.
-Pojawia się błąd P0299.
-"""
+def test_debate_and_summarizer():
+    """Testuje przebieg debaty i podsumowania bez wywołań API."""
 
-initial_diagnosis = """
-Prawdopodobnie uszkodzona turbosprężarka.
-Zalecana wymiana turbosprężarki.
-"""
+    human_message = """
+    Volkswagen Passat B7 2.0 TDI.
+    Silnik traci moc podczas przyspieszania.
+    Pojawia się błąd P0299.
+    """
 
-retrieved_data = """
-P0299 - zbyt niskie ciśnienie doładowania.
+    initial_diagnosis = "Prawdopodobnie problem z układem doładowania."
 
-Możliwe przyczyny:
-- Nieszczelność układu dolotowego.
-- Uszkodzenie turbosprężarki.
-- Problem ze sterowaniem turbosprężarką.
-- Nieprawidłowy odczyt czujnika ciśnienia doładowania.
-"""
+    retrieved_data = """
+    P0299 - zbyt niskie ciśnienie doładowania.
+    """
 
-(
-    gpt_analysis,
-    claude_analysis,
-    gpt_review,
-    claude_review,
-    gpt_revision,
-    claude_revision
-) = run_debate(
-    human_message,
-    initial_diagnosis,
-    retrieved_data
-)
+    # Przygotowanie przykładowych odpowiedzi modeli.
+    mock_usage = {
+        "input_tokens": 100,
+        "output_tokens": 50,
+        "total_tokens": 150
+    }
 
-print("\n========== GPT ANALYSIS ==========\n")
-print(gpt_analysis)
+    mock_responses = (
+        "Analiza GPT",
+        "Analiza Claude",
+        "Recenzja GPT",
+        "Recenzja Claude",
+        "Poprawiona analiza GPT",
+        "Poprawiona analiza Claude",
+    )
 
-print("\n========== CLAUDE ANALYSIS ==========\n")
-print(claude_analysis)
+    with patch(
+        "ai.debate.get_parallel_responses"
+    ) as mock_parallel:
 
-print("\n========== GPT REVIEW OF CLAUDE ==========\n")
-print(gpt_review)
+        mock_parallel.side_effect = [
+            (mock_responses[0], mock_responses[1],
+             {"gpt": mock_usage, "claude": mock_usage}),
+            (mock_responses[2], mock_responses[3],
+             {"gpt": mock_usage, "claude": mock_usage}),
+            (mock_responses[4], mock_responses[5],
+             {"gpt": mock_usage, "claude": mock_usage}),
+        ]
 
-print("\n========== CLAUDE REVIEW OF GPT ==========\n")
-print(claude_review)
+        (
+            gpt_analysis,
+            claude_analysis,
+            gpt_review,
+            claude_review,
+            gpt_revision,
+            claude_revision,
+            token_usage
+        ) = run_debate(
+            human_message,
+            initial_diagnosis,
+            retrieved_data
+        )
 
-print("\n========== GPT REVISED ANALYSIS ==========\n")
-print(gpt_revision)
+    # Sprawdzenie wyników debaty.
+    assert gpt_analysis == "Analiza GPT"
+    assert claude_analysis == "Analiza Claude"
+    assert gpt_review == "Recenzja GPT"
+    assert claude_review == "Recenzja Claude"
+    assert gpt_revision == "Poprawiona analiza GPT"
+    assert claude_revision == "Poprawiona analiza Claude"
 
-print("\n========== CLAUDE REVISED ANALYSIS ==========\n")
-print(claude_revision)
+    assert token_usage["gpt"]["total_tokens"] == 450
+    assert token_usage["claude"]["total_tokens"] == 450
 
-final_response = run_summarizer(
-    human_message,
-    initial_diagnosis,
-    retrieved_data,
-    gpt_revision,
-    claude_revision
-)
+    # Przygotowanie odpowiedzi atrapowej summarizera.
+    mock_parsed = MagicMock()
+    mock_parsed.final_response = "Końcowa diagnoza testowa."
+    mock_parsed.selected_model = "gpt"
 
-print("\n========== FINAL RESPONSE ==========\n")
-print(final_response)
+    mock_raw = MagicMock()
+    mock_raw.usage_metadata = {"input_tokens": 200, "output_tokens": 100}
+
+    with patch(
+        "ai.summarizer.summarizer_model",
+        new=MagicMock()
+    ) as mock_summarizer:
+
+        mock_summarizer.invoke.return_value = {
+            "parsed": mock_parsed,
+            "raw": mock_raw
+        }
+
+        final_response, selected_model = run_summarizer(
+            human_message,
+            initial_diagnosis,
+            retrieved_data,
+            gpt_revision,
+            claude_revision,
+            token_usage
+        )
+
+    # Sprawdzenie wyniku summarizera.
+    assert final_response == "Końcowa diagnoza testowa."
+    assert selected_model == "gpt"
+
+    mock_summarizer.invoke.assert_called_once()
+    mock_parallel.assert_called()
