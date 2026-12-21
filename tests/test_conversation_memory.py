@@ -1,4 +1,6 @@
 
+import uuid
+
 from langchain_core.messages import HumanMessage, AIMessage
 
 from ai.workflow import graph
@@ -7,9 +9,10 @@ from ai.workflow import graph
 def test_conversation_memory():
     """Sprawdza, czy LangGraph zapamiętuje wiadomości w rozmowie."""
 
+    # Każde uruchomienie testu otrzymuje osobny identyfikator rozmowy.
     config = {
         "configurable": {
-            "thread_id": "test_pamieci"
+            "thread_id": f"test_pamieci_{uuid.uuid4()}"
         }
     }
 
