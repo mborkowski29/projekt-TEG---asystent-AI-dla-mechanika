@@ -95,9 +95,12 @@ Należy ustalić przyczynę gaśnięcia silnika. Jeżeli silnik gaśnie podczas 
 ## 5. Nietypowe stuki i hałasy silnika
 
 **Objawy:**
-- Metaliczne stukanie podczas pracy silnika.
+- Metaliczne stukanie lub grzechotanie podczas pracy silnika.
 - Pukanie nasilające się wraz ze wzrostem obrotów.
 - Nietypowe odgłosy podczas przyspieszania.
+- Grzechotanie słyszalne na biegu jałowym.
+- Metaliczny hałas występujący podczas zimnego rozruchu.
+- Hałas zmieniający się wraz z temperaturą silnika.
 
 **Możliwe przyczyny:**
 - Nieprawidłowe ciśnienie oleju.

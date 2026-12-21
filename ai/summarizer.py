@@ -4,13 +4,71 @@ import re
 from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
+from pydantic import BaseModel, Field
 
 load_dotenv()
 
 model = ChatOpenAI(
-    model="gpt-5.4-mini"
+    model="gpt-5.4-mini",
+    temperature=0.0
 )
 
+MODEL_PRICES = {
+    "gpt": {
+        "input": 0.75,
+        "output": 4.50
+    },
+    "claude": {
+        "input": 1.00,
+        "output": 5.00
+    }
+}
+
+def calculate_model_cost(token_usage: dict) -> dict:
+    """
+    Oblicza szacunkowy koszt użycia modeli GPT i Claude.
+
+    Koszt obliczany jest na podstawie liczby tokenów
+    wejściowych i wyjściowych.
+    """
+
+    costs = {}
+
+    for model_name in ["gpt", "claude"]:
+        input_tokens = token_usage[model_name]["input_tokens"]
+        output_tokens = token_usage[model_name]["output_tokens"]
+
+        input_cost = (
+            input_tokens / 1_000_000
+        ) * MODEL_PRICES[model_name]["input"]
+
+        output_cost = (
+            output_tokens / 1_000_000
+        ) * MODEL_PRICES[model_name]["output"]
+
+        costs[model_name] = {
+            "input_cost": input_cost,
+            "output_cost": output_cost,
+            "total_cost": input_cost + output_cost
+        }
+
+    return costs
+
+class SummarizerResult(BaseModel):
+    """Struktura końcowej odpowiedzi i wyboru modelu."""
+
+    final_response: str = Field(
+        description="Końcowa diagnoza samochodu dla użytkownika."
+    )
+
+    selected_model: str = Field(
+        description="Model wybrany do dalszej rozmowy: gpt albo claude."
+    )
+
+summarizer_model = model.with_structured_output(
+    SummarizerResult,
+    include_raw=True
+)
 
 summarizer_prompt = """
 Jesteś asystentem AI specjalizującym się w diagnostyce samochodowej.
@@ -65,6 +123,29 @@ FORMAT ODPOWIEDZI:
 Komunikuj się po polsku.
 Pisz zrozumiale, konkretnie i bez niepotrzebnego powtarzania informacji.
 Nie twórz samodzielnej listy adresów URL. Program dołączy źródła.
+
+WYBÓR MODELU DO DALSZEJ ROZMOWY:
+
+Po przygotowaniu końcowej diagnozy wybierz model, który powinien
+kontynuować rozmowę z użytkownikiem.
+
+Porównaj GPT i Claude pod względem:
+- poprawności technicznej,
+- zgodności z dostępnymi danymi,
+- jakości uzasadnienia,
+- bezpieczeństwa zaleceń,
+- przydatności dla użytkownika.
+
+Uwzględnij również koszty obu modeli przekazane przez program.
+
+ZASADY WYBORU:
+- Jeśli jakość diagnoz jest podobna, wybierz tańszy model.
+- Jeśli droższy model zapewnia wyraźnie lepszą jakość, możesz go wybrać.
+- Nie wybieraj modelu wyłącznie na podstawie niższego kosztu.
+- Nie traktuj zgodności modeli jako dowodu poprawności diagnozy.
+
+W polu selected_model zwróć wyłącznie:
+gpt albo claude.
 """
 
 
@@ -100,65 +181,29 @@ def extract_sources(retrieved_data: str) -> list[str]:
 
     return unique_urls
 
-def select_conversation_model(
-    gpt_revision: str,
-    claude_revision: str
-) -> str:
-    """
-    Wybiera model do dalszej rozmowy na podstawie jakości analiz.
-    """
 
-    selection_prompt = """
-Jesteś niezależnym oceniającym odpowiedzi modeli AI.
-
-Porównaj analizę GPT i Claude pod względem:
-- poprawności technicznej,
-- zgodności z dostępnymi informacjami,
-- jakości uzasadnienia,
-- bezpieczeństwa zaleceń,
-- przydatności dla użytkownika.
-
-Wybierz model, który lepiej poradził sobie z diagnozą.
-
-Jeśli jakość analiz jest podobna, wybierz GPT jako model domyślny.
-
-Odpowiedz wyłącznie jednym słowem:
-gpt albo claude.
-"""
-
-    messages = [
-        SystemMessage(content=selection_prompt),
-        HumanMessage(
-            content=f"""
-Analiza GPT:
-{gpt_revision}
-
-Analiza Claude:
-{claude_revision}
-"""
-        ),
-    ]
-
-    response = model.invoke(messages)
-
-    selected_model = response.content.strip().lower()
-
-    if selected_model not in {"gpt", "claude"}:
-        selected_model = "gpt"
-
-    return selected_model
 
 def run_summarizer(
     human_message: str,
     initial_diagnosis: str,
     retrieved_data: str,
     gpt_revision: str,
-    claude_revision: str
+    claude_revision: str,
+    token_usage: dict
 ) -> tuple[str, str]:
     """
-    Przygotowuje końcową odpowiedź na podstawie danych diagnostycznych
-    i analiz dwóch modeli AI.
+    Przygotowuje końcową diagnozę i wybiera model do dalszej rozmowy
+    na podstawie jakości analiz oraz kosztów debaty.
     """
+
+    # Obliczenie kosztów trzech rund debaty.
+    costs = calculate_model_cost(token_usage)
+
+    print("\n========== ZUŻYCIE TOKENÓW DEBATY ==========\n")
+    print(token_usage)
+
+    print("\n========== SZACUNKOWE KOSZTY DEBATY ==========\n")
+    print(costs)
 
     context = f"""
 Pytanie użytkownika:
@@ -175,17 +220,30 @@ Końcowa analiza GPT:
 
 Końcowa analiza Claude:
 {claude_revision}
+
+Zużycie tokenów:
+{token_usage}
+
+Szacunkowe koszty debaty w USD:
+{costs}
 """
 
     messages = [
-        SystemMessage(summarizer_prompt),
-        HumanMessage(context),
+        SystemMessage(content=summarizer_prompt),
+        HumanMessage(content=context),
     ]
 
-    response = model.invoke(messages)
+    # Jedno wywołanie GPT tworzy diagnozę i wybiera model.
+    result = summarizer_model.invoke(messages)
 
-    print(model.model_name)
-    print(response.usage_metadata)
+    response = result["parsed"]
+    raw_response = result["raw"]
+
+    print("\n========== ZUŻYCIE TOKENÓW SUMMARIZERA ==========\n")
+    print(raw_response.usage_metadata)
+
+    if response is None:
+        raise ValueError("Summarizer nie zwrócił poprawnej odpowiedzi.")
 
     # Program samodzielnie pobiera źródła z dozwolonych kategorii.
     sources = extract_sources(retrieved_data)
@@ -193,7 +251,7 @@ Końcowa analiza Claude:
     print("\n========== ŹRÓDŁA PRZEKAZANE DO SUMMARIZERA ==========\n")
     print(sources)
 
-    response_content = response.content.strip()
+    response_content = response.final_response.strip()
 
     # Dołączenie źródeł bez polegania na odpowiedzi modelu.
     if sources:
@@ -202,11 +260,11 @@ Końcowa analiza Claude:
         for index, url in enumerate(sources, start=1):
             response_content += f"{index}. {url}\n"
 
-    # Wybór modelu do dalszej rozmowy.
-    selected_model = select_conversation_model(
-        gpt_revision,
-        claude_revision
-    )
+    selected_model = response.selected_model.strip().lower()
+
+    # Zabezpieczenie przed nieprawidłowym wyborem modelu.
+    if selected_model not in {"gpt", "claude"}:
+        selected_model = "gpt"
 
     print("\n========== WYBRANY MODEL DO DALSZEJ ROZMOWY ==========\n")
     print(selected_model)

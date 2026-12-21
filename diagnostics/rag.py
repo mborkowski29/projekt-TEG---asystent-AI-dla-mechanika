@@ -1,4 +1,5 @@
 
+import re
 from pathlib import Path
 from langchain_openai import OpenAIEmbeddings
 from langchain_chroma import Chroma
@@ -37,23 +38,50 @@ def load_documents() -> list[Document]:
     return documents
 
 
+
 def split_documents(documents: list[Document]) -> list[Document]:
     """
-    Dzieli dokumenty na mniejsze fragmenty.
+    Dzieli dokumenty na fragmenty według sekcji Markdown.
 
-    Args:
-        documents: Lista wczytanych dokumentów.
-
-    Returns:
-        Lista podzielonych fragmentów.
+    Każda sekcja diagnostyczna, np. utrata mocy lub nietypowe
+    hałasy silnika, stanowi osobny fragment bazy wiedzy.
     """
 
-    splitter = RecursiveCharacterTextSplitter(
-        chunk_size=500,
-        chunk_overlap=50
-    )
+    chunks = []
 
-    return splitter.split_documents(documents)
+    for document in documents:
+        sections = re.split(
+            r"(?m)(?=^##\s+)",
+            document.page_content
+        )
+
+        for section in sections:
+            section = section.strip()
+
+            if not section or section.startswith("# ") and not section.startswith("## "):
+                continue
+
+            # Pobranie nazwy sekcji z nagłówka Markdown.
+            match = re.search(r"(?m)^##\s+(.+)$", section)
+
+            section_name = (
+                match.group(1).strip()
+                if match
+                else "Informacje ogólne"
+            )
+
+            chunks.append(
+                Document(
+                    page_content=section,
+                    metadata={
+                        **document.metadata,
+                        "section": section_name
+                    }
+                )
+            )
+
+    return chunks
+
 
 
 # do bazy

@@ -64,7 +64,8 @@ def run_diagnostics_pipeline(human_message: str, messages: list) -> tuple[str, s
         gpt_review,
         claude_review,
         gpt_revision,
-        claude_revision
+        claude_revision,
+        token_usage
     ) = run_debate(
         conversation_context,
         initial_diagnosis,
@@ -77,7 +78,8 @@ def run_diagnostics_pipeline(human_message: str, messages: list) -> tuple[str, s
         initial_diagnosis,
         filtered_data,
         gpt_revision,
-        claude_revision
+        claude_revision,
+        token_usage
     )
 
     return final_response, selected_model

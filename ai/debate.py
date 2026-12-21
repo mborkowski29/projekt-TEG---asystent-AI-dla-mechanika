@@ -118,19 +118,30 @@ Maksymalnie 150 słów.
 
 
 def get_response(model, system_message, human_message):
-    """Uruchamia pojedynczy model AI i zwraca jego odpowiedź."""
+    """Uruchamia pojedynczy model AI i zwraca odpowiedź oraz zużycie tokenów."""
 
     messages = [
-        SystemMessage(system_message),
-        HumanMessage(human_message),
+        SystemMessage(content=system_message),
+        HumanMessage(content=human_message),
     ]
 
     response = model.invoke(messages)
 
-    print(model.model_name)
-    print(response.usage_metadata)
+    usage = response.usage_metadata or {}
 
-    return response.content
+    token_usage = {
+        "input_tokens": usage.get("input_tokens", 0),
+        "output_tokens": usage.get("output_tokens", 0),
+        "total_tokens": usage.get("total_tokens", 0)
+    }
+
+    print(model.model_name)
+    print(token_usage)
+
+    return {
+        "content": response.content,
+        "usage": token_usage
+    }
 
 
 def get_parallel_responses(
@@ -162,7 +173,15 @@ def get_parallel_responses(
         "claude": claude_context
     })
 
-    return responses["gpt"], responses["claude"]
+    return (
+        responses["gpt"]["content"],
+        responses["claude"]["content"],
+        {
+            "gpt": responses["gpt"]["usage"],
+            "claude": responses["claude"]["usage"]
+        }
+    )
+
 
 
 def run_debate(
@@ -173,7 +192,8 @@ def run_debate(
     """
     Uruchamia trzy rundy debaty GPT i Claude.
 
-    Zwraca analizy, recenzje i końcowe rewizje obu modeli.
+    Zwraca analizy, recenzje, końcowe rewizje obu modeli
+    oraz łączne zużycie tokenów przez każdy model.
     """
 
     context = f"""
@@ -188,7 +208,7 @@ Przefiltrowane dane diagnostyczne:
 """
 
     # Runda 1 - niezależna analiza.
-    gpt_analysis, claude_analysis = get_parallel_responses(
+    gpt_analysis, claude_analysis, usage_round_1 = get_parallel_responses(
         initial_analysis_prompt,
         context,
         context
@@ -209,7 +229,7 @@ Pierwsza analiza GPT:
 {gpt_analysis}
 """
 
-    gpt_review, claude_review = get_parallel_responses(
+    gpt_review, claude_review, usage_round_2 = get_parallel_responses(
         peer_review_prompt,
         gpt_review_context,
         claude_review_context
@@ -236,11 +256,34 @@ Recenzja GPT:
 {gpt_review}
 """
 
-    gpt_revision, claude_revision = get_parallel_responses(
+    gpt_revision, claude_revision, usage_round_3 = get_parallel_responses(
         revision_prompt,
         gpt_revision_context,
         claude_revision_context
     )
+
+    # Podsumowanie zużycia tokenów podczas trzech rund debaty.
+    token_usage = {}
+
+    for model_name in ["gpt", "claude"]:
+        token_usage[model_name] = {}
+
+        for token_type in [
+            "input_tokens",
+            "output_tokens",
+            "total_tokens"
+        ]:
+            token_usage[model_name][token_type] = sum(
+                usage_round[model_name][token_type]
+                for usage_round in [
+                    usage_round_1,
+                    usage_round_2,
+                    usage_round_3
+                ]
+            )
+
+    print("\n========== ZUŻYCIE TOKENÓW DEBATY ==========\n")
+    print(token_usage)
 
     return (
         gpt_analysis,
@@ -248,8 +291,10 @@ Recenzja GPT:
         gpt_review,
         claude_review,
         gpt_revision,
-        claude_revision
+        claude_revision,
+        token_usage
     )
+
 
 def run_selected_model(selected_model: str, messages: list):
     """
