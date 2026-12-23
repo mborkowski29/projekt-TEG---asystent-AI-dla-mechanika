@@ -28,12 +28,12 @@ def search_dtc_code(code: str, manufacturer: str = None) -> list:
                 SELECT code, manufacturer, description, type, is_generic
                 FROM dtc_definitions
                 WHERE code = ?
+                AND manufacturer IN (?, 'GENERIC')
                 ORDER BY
-                    CASE WHEN manufacturer = ? THEN 0
-                         WHEN manufacturer = 'GENERIC' THEN 1
-                         ELSE 2
-                    END
-            """, (code.upper(), manufacturer.upper()))
+                     CASE WHEN manufacturer = ? THEN 0
+                     ELSE 1
+                END
+    """, (code.upper(), manufacturer.upper(), manufacturer.upper()))
         else:
             cursor.execute("""
                 SELECT code, manufacturer, description, type, is_generic
