@@ -34,3 +34,13 @@ result = search_dtc_tool.invoke({
 
 print("\nWynik narzędzia DTC:")
 print(result)
+
+
+# Test filtrowania producenta
+results = search_dtc_code("P0171", "AUDI")
+
+manufacturers = {result["manufacturer"] for result in results}
+
+assert manufacturers == {"AUDI", "GENERIC"}
+
+print("\nTest filtrowania producentów: OK")
