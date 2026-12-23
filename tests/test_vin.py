@@ -30,3 +30,12 @@ result = decode_vin(invalid_characters_vin)
 
 print("\nWynik testu niedozwolonych znaków:")
 print(result)
+
+
+# Test VIN w niewłaściwym formacie
+result = decode_vin("AAAAAAAAAAAAAAAAA")
+
+print("\nWynik testu nierozpoznanego VIN:")
+print(result)
+
+assert "error" in result
