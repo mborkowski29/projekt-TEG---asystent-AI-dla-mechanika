@@ -3,10 +3,8 @@ from unittest.mock import patch
 
 from langchain_core.messages import HumanMessage
 
-from ai.workflow import graph
 
-
-def test_workflow():
+def test_workflow(graph):
     """Testuje działanie grafu LangGraph bez wywołań API."""
 
     human_message = "Ile to 2+9?"

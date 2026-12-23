@@ -3,10 +3,8 @@ import uuid
 
 from langchain_core.messages import HumanMessage, AIMessage
 
-from ai.workflow import graph
 
-
-def test_conversation_memory():
+def test_conversation_memory(graph):
     """Sprawdza, czy LangGraph zapamiętuje wiadomości w rozmowie."""
 
     # Każde uruchomienie testu otrzymuje osobny identyfikator rozmowy.
