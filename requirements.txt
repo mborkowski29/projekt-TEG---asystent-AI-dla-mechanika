@@ -129,4 +129,5 @@ langchain-chroma
 langchain-text-splitters
 langchain-tavily
 streamlit==1.68.0
-langgraph-checkpoint-sqlite==3.2.0
+langgraph-checkpoint-sqlite==3.2.0\
+pytest==9.2.0
