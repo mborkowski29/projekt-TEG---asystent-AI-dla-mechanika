@@ -392,6 +392,9 @@ def _classify_result(
     dtc_match = bool(target_dtc.intersection(source_dtc))
 
     if vehicle_match:
+        # Vehicle matches, but fuel type remains unconfirmed
+        if target_fuel in {"diesel", "petrol"} and source_fuel == "unknown":
+            return "general"
         return "matched"
 
     if dtc_match:
