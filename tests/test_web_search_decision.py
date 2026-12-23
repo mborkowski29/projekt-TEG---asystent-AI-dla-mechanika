@@ -222,3 +222,19 @@ def test_no_search_when_rag_relevance_equals_threshold():
 
     assert should_search is False
     assert reason
+
+
+def test_no_search_when_dtc_has_data_prefix():
+    should_search, reason = should_search_web(
+        "Volkswagen Passat B7 P0298",
+        "Znaleziono opis kodu błędu.",
+        (
+            "Tool: search_dtc_tool\n"
+            "Data: Kod: P0298\n"
+            "Producent: GENERIC\n"
+            "Opis: Engine Oil Over Temperature."
+        )
+    )
+
+    assert should_search is False
+    assert "wszystkie podane kody dtc" in reason.lower()

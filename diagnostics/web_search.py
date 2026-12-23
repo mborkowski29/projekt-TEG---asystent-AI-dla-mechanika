@@ -146,7 +146,7 @@ def _check_dtc_result(
     found_codes = {
         match.upper()
         for match in re.findall(
-            r"(?m)^\s*Kod:\s*([PCBU][0-9A-F]{4})\s*$",
+            r"(?m)^\s*(?:Data:\s*)?Kod:\s*([PCBU][0-9A-F]{4})\s*$",
             dtc_data,
             re.IGNORECASE
         )
