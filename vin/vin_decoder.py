@@ -65,6 +65,9 @@ def decode_vin(vin: str) -> dict:
             },
         }
 
+        if not decoded_data["Dane pojazdu"]:
+            return {"error": "Nie udało się zdekodować numeru VIN. Sprawdź jego poprawność."}
+        
         return decoded_data
 
     except httpx.HTTPError as error:
