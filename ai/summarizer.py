@@ -19,8 +19,8 @@ MODEL_PRICES = {
         "output": 4.50
     },
     "claude": {
-        "input": 1.00,
-        "output": 5.00
+        "input": 0.10,
+        "output": 0.50
     }
 }
 

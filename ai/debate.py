@@ -15,11 +15,16 @@ gpt_model = ChatOpenAI(
 )
 
 claude_model = ChatOpenAI(
-    model="anthropic/claude-haiku-4.5",
+    model="anthropic/claude-haiku-5.5",
     base_url="https://openrouter.ai/api/v1",
     api_key=os.getenv("OPENROUTER_API_KEY"),
     temperature=0.0,
-    max_tokens=1024
+    max_tokens=1024,
+    extra_body={
+        "reasoning": {
+            "enabled": False
+        }
+    }
 )
 
 

@@ -172,30 +172,35 @@ if human_message:
                 human_message[:40]
             )
 
-# Run LangGraph
-try:
-    with st.spinner("Trwa analiza zapytania..."):
-        result = graph.invoke(
-            {
-                "human_message": human_message,
-                "messages": [
-                    {
-                        "role": "user",
-                        "content": human_message
-                    }
-                ]
-            },
-            config=config
+    # Run LangGraph
+    try:
+        with st.spinner("Trwa analiza zapytania..."):
+            result = graph.invoke(
+                {
+                    "human_message": human_message,
+                    "messages": [
+                        {
+                            "role": "user",
+                            "content": human_message
+                        }
+                    ]
+                },
+                config=config
+            )
+
+        response = result["response"]
+
+    except Exception as error:
+        print(f"Application error: {type(error).__name__}")
+
+        st.error(
+            "Nie udało się przetworzyć zapytania. "
+            "Sprawdź połączenie internetowe lub spróbuj ponownie później."
         )
 
-    response = result["response"]
+        st.stop()
 
-except Exception as error:
-    print(f"Application error: {type(error).__name__}")
+    with st.chat_message("assistant"):
+        st.markdown(response)
 
-    st.error(
-        "Nie udało się przetworzyć zapytania. "
-        "Sprawdź połączenie internetowe lub spróbuj ponownie później."
-    )
-
-    st.stop()
+    st.rerun()
