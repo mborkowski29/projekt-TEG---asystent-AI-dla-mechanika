@@ -222,3 +222,22 @@ def test_filter_rejects_invalid_url():
     )
 
     assert "example.com/passat" not in result
+
+
+def test_filter_unknown_fuel_as_general():
+    results = [
+        make_result(
+            "VW Passat 2.0T P0299",
+            "https://example.com/passat",
+            "P0299 turbo underboost.",
+        ),
+    ]
+
+    result = filter_tavily_results(
+        make_retrieved_data(results),
+        "Volkswagen Passat B7 2.0 TDI P0299",
+    )
+
+    assert "ŹRÓDŁA OGÓLNE" in result
+    assert "example.com/passat" in result
+    assert "ŹRÓDŁA DOPASOWANE" not in result
