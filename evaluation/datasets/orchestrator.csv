@@ -1,0 +1,61 @@
+message;expected_task
+Rozkoduj VIN 1HGCM82633A004352;vin
+Sprawdź numer VIN mojego samochodu;vin
+Jaki silnik mam według numeru VIN?;vin
+Chcę poznać rok produkcji pojazdu po VIN;vin
+Sprawdź dane fabryczne samochodu;vin
+Czy na podstawie VIN poznasz model auta?;vin
+VIN 1HGCM82633A004352;vin
+Podaj pojemność silnika na podstawie VIN;vin
+Nie znam wersji mojego samochodu;vin
+Rozkoduj vin 12345;vin
+Chcę sprawdzić samochód po numerze nadwozia;vin
+Jaki rodzaj paliwa ma pojazd według VIN?;vin
+Sprawdź kraj produkcji samochodu po VIN;vin
+Rozkoduj mi numer identyfikacyjny pojazdu;vin
+Czy ten VIN jest prawidłowy?;vin
+Decode my VIN number;vin
+Jaki typ nadwozia wynika z numeru VIN?;vin
+rozkoduj v in mojego auta;vin
+Pomóż mi zidentyfikować model samochodu;vin
+Ile cylindrów ma silnik tego pojazdu według VIN?;vin
+Passat B7 traci moc podczas przyspieszania;diagnostics
+Silnik zgłasza błąd P0299;diagnostics
+Samochód nie odpala na zimnym silniku;diagnostics
+Piszczą mi hamulce;diagnostics
+Opel Corsa D szarpie podczas jazdy;diagnostics
+Co oznacza błąd P0420?;diagnostics
+Z silnika wydobywa się biały dym;diagnostics
+Samochód zużywa za dużo oleju;diagnostics
+Pedał hamulca zrobił się miękki;diagnostics
+Świeci mi kontrolka ABS;diagnostics
+Silnik przegrzewa się podczas jazdy;diagnostics
+Kierownica drży podczas hamowania;diagnostics
+Słyszę stukanie w zawieszeniu;diagnostics
+Akumulator rozładowuje się przez noc;diagnostics
+Nie działa ogrzewanie w samochodzie;diagnostics
+Auto gaśnie na wolnych obrotach;diagnostics
+The engine loses power under acceleration;diagnostics
+auto nie odpala co robic;diagnostics
+Mam błędy P0171 i P0300;diagnostics
+Mechanik podejrzewa turbinę ale nie jestem pewien;diagnostics
+Ile to 15 razy 8?;other
+Jaka jest stolica Francji?;other
+Napisz przepis na naleśniki;other
+Jak działa sztuczna inteligencja?;other
+Opowiedz mi dowcip;other
+Jaki kolor samochodu jest najładniejszy?;other
+Chcę sprzedać mojego Opla;other
+Jak umyć samochód?;other
+Poleć mi film na wieczór;other
+Jaki samochód kupić do 30000 zł?;other
+Gdzie zaparkować w Warszawie?;other
+Ile kosztuje litr benzyny?;other
+Jak zrobić frytki?;other
+Cześć co słychać?;other
+What is the capital of Germany?;other
+Kiedy powstała marka Volkswagen?;other
+Jak napisać program w Pythonie?;other
+Porównaj samochody elektryczne i spalinowe;other
+Jakie felgi najlepiej wyglądają?;other
+Pomóż mi napisać CV;other
