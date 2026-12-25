@@ -22,6 +22,8 @@ class State(MessagesState):
 
 
 def classify(state: State):
+    if state.get("task"):
+        return {"task": state["task"]}
     return {"task": classify_message(state["messages"])}
 
 
