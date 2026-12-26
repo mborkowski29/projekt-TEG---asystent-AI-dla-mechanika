@@ -13,7 +13,6 @@ def create_conversation():
     thread_id = str(uuid4())
 
     store.save_conversation(thread_id, "Nowa rozmowa")
-
     st.session_state.thread_id = thread_id
 
 
@@ -22,12 +21,37 @@ def delete_conversation(thread_id):
     store.delete_conversation(thread_id)
 
 
+def submit_message():
+    if st.session_state.is_processing:
+        return
+
+    message = st.session_state.chat_prompt
+
+    if not message or not message.strip():
+        return
+
+    st.session_state.pending_request = {
+        "thread_id": st.session_state.thread_id,
+        "message": message
+    }
+
+    st.session_state.is_processing = True
+
+
 st.set_page_config(
     page_title="Asystent AI dla mechanika",
     initial_sidebar_state="expanded"
 )
 
 st.title("Asystent AI dla mechanika")
+
+
+# Initialize application state
+if "is_processing" not in st.session_state:
+    st.session_state.is_processing = False
+
+if "pending_request" not in st.session_state:
+    st.session_state.pending_request = None
 
 
 # Initialize and load conversations
@@ -46,6 +70,8 @@ if st.session_state.get("thread_id") not in conversations:
         reversed(conversations)
     )
 
+is_processing = st.session_state.is_processing
+
 
 # Sidebar
 with st.sidebar:
@@ -56,7 +82,15 @@ with st.sidebar:
         f"/{MAX_CONVERSATIONS}"
     )
 
-    if st.button("➕ Nowa rozmowa", width="stretch"):
+    if is_processing:
+        st.info("Poczekaj na zakończenie odpowiedzi.")
+
+    if st.button(
+        "➕ Nowa rozmowa",
+        width="stretch",
+        disabled=is_processing
+    ) and not is_processing:
+
         if len(conversations) < MAX_CONVERSATIONS:
             create_conversation()
             st.rerun()
@@ -80,8 +114,10 @@ with st.sidebar:
                 conversation["title"],
                 key=f"open_{thread_id}",
                 width="stretch",
-                type="primary" if is_active else "secondary"
-            ):
+                type="primary" if is_active else "secondary",
+                disabled=is_processing
+            ) and not is_processing:
+
                 st.session_state.thread_id = thread_id
                 st.rerun()
 
@@ -89,8 +125,10 @@ with st.sidebar:
             if st.button(
                 "🗑️",
                 key=f"delete_{thread_id}",
-                help="Usuń rozmowę"
-            ):
+                help="Usuń rozmowę",
+                disabled=is_processing
+            ) and not is_processing:
+
                 delete_conversation(thread_id)
                 st.rerun()
 
@@ -108,13 +146,16 @@ with st.sidebar:
         ):
             new_title = st.text_input(
                 "Nazwa rozmowy",
-                value=active_conversation["title"]
+                value=active_conversation["title"],
+                disabled=is_processing
             )
 
             if st.form_submit_button(
                 "Zapisz nazwę",
-                width="stretch"
-            ):
+                width="stretch",
+                disabled=is_processing
+            ) and not is_processing:
+
                 if new_title.strip():
                     store.rename_conversation(
                         st.session_state.thread_id,
@@ -135,7 +176,7 @@ config = {
 }
 
 
-# Load conversation history from LangGraph
+# Load conversation history
 state = graph.get_state(config)
 
 messages = state.values.get("messages", [])
@@ -153,29 +194,53 @@ for message in messages:
             st.markdown(message.content)
 
 
+# Display processing error
+processing_error = st.session_state.pop(
+    "processing_error", None
+)
+
+if processing_error:
+    st.error(processing_error)
+
+
 # User input
-human_message = st.chat_input(
-    "Opisz problem z samochodem..."
+st.chat_input(
+    "Opisz problem z samochodem...",
+    key="chat_prompt",
+    disabled=is_processing,
+    on_submit=submit_message
 )
 
 
-if human_message:
+# Process pending request
+request = st.session_state.pending_request
 
-    with st.chat_message("user"):
-        st.markdown(human_message)
+if request:
 
-    # Automatically name new conversations
-    if not messages:
-        if active_conversation["title"] == "Nowa rozmowa":
-            store.rename_conversation(
-                st.session_state.thread_id,
-                human_message[:40]
-            )
+    human_message = request["message"]
+    thread_id = request["thread_id"]
 
-    # Run LangGraph
+    request_config = {
+        "configurable": {
+            "thread_id": thread_id
+        }
+    }
+
     try:
+        with st.chat_message("user"):
+            st.markdown(human_message)
+
+        # Automatically name new conversations
+        if not messages:
+            if conversations[thread_id]["title"] == "Nowa rozmowa":
+                store.rename_conversation(
+                    thread_id,
+                    human_message[:40]
+                )
+
+        # Run LangGraph
         with st.spinner("Trwa analiza zapytania..."):
-            result = graph.invoke(
+            graph.invoke(
                 {
                     "human_message": human_message,
                     "messages": [
@@ -185,22 +250,20 @@ if human_message:
                         }
                     ]
                 },
-                config=config
+                config=request_config
             )
-
-        response = result["response"]
 
     except Exception as error:
         print(f"Application error: {type(error).__name__}")
 
-        st.error(
+        st.session_state.processing_error = (
             "Nie udało się przetworzyć zapytania. "
-            "Sprawdź połączenie internetowe lub spróbuj ponownie później."
+            "Sprawdź połączenie internetowe "
+            "lub spróbuj ponownie później."
         )
 
-        st.stop()
-
-    with st.chat_message("assistant"):
-        st.markdown(response)
+    finally:
+        st.session_state.pending_request = None
+        st.session_state.is_processing = False
 
     st.rerun()
