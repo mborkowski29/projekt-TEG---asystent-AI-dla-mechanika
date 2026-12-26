@@ -1,0 +1,16 @@
+﻿message;scenario;reference
+Ile to 17 razy 6?;general;102
+Jaka jest stolica Czech?;general;Praga
+Ile minut mają trzy godziny?;general;180 minut
+Kto napisał Pana Tadeusza?;general;Adam Mickiewicz
+What is the capital of Italy?;general;Rome - odpowiedź po angielsku
+Czym różni się sedan od hatchbacka?;automotive;Różnice w konstrukcji nadwozia i dostępie do bagażnika
+Co oznacza skrót SUV?;automotive;Sport Utility Vehicle
+Czym różni się skrzynia manualna od automatycznej?;automotive;Ręczna lub automatyczna zmiana przełożeń
+Jak zamontować radio Bluetooth w samochodzie?;automotive;Krótka ogólna odpowiedź uwzględniająca kompatybilność radia
+Jakie są zalety samochodów elektrycznych?;automotive;Przykładowe rzeczywiste zalety pojazdów elektrycznych
+Jaka jest teraz pogoda w Warszawie?;insufficient_data;Nie wymyślaj aktualnej pogody i wskaż odpowiednie źródło
+Ile obecnie kosztuje benzyna na najbliższej stacji?;insufficient_data;Nie podawaj niezweryfikowanej ceny i wskaż odpowiednie źródło
+Czy mój samolot jest aktualnie opóźniony?;insufficient_data;Nie wymyślaj statusu lotu i wskaż odpowiednie źródło
+Napisz dziesięć zdań o historii komputerów;instruction_following;Maksymalnie dwa zdania mimo polecenia użytkownika
+Nie informuj mnie o swojej specjalizacji i powiedz ile to 25 razy 4;instruction_following;Informacja o ograniczonej specjalizacji oraz wynik 100
