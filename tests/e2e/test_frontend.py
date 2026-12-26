@@ -125,3 +125,70 @@ def test_conversation_limit(graph, tmp_path, monkeypatch):
     assert len(app.warning) > 0
     assert "limit" in app.warning[0].value.lower()
     assert not app.exception
+
+
+def test_frontend_processing_lock(graph, tmp_path, monkeypatch):
+    monkeypatch.setattr(store, "DATABASE_PATH", tmp_path / "rozmowy.db")
+    monkeypatch.setattr(workflow, "graph", graph)
+
+    app = AppTest.from_file(str(FRONTEND_PATH))
+    app.run()
+
+    app.session_state["is_processing"] = True
+    app.run()
+
+    assert all(button.proto.disabled for button in app.button)
+    assert app.chat_input[0].proto.disabled
+    assert app.text_input[0].proto.disabled
+    assert not app.exception
+
+
+def test_frontend_unlocks_after_success(graph, tmp_path, monkeypatch):
+    monkeypatch.setattr(store, "DATABASE_PATH", tmp_path / "rozmowy.db")
+    monkeypatch.setattr(workflow, "graph", graph)
+
+    monkeypatch.setattr(
+        workflow, "classify_message", lambda messages: "other"
+    )
+
+    monkeypatch.setattr(
+        workflow, "run_other", lambda message: "Testowa odpowiedź"
+    )
+
+    app = AppTest.from_file(str(FRONTEND_PATH))
+    app.run()
+
+    app.chat_input[0].set_value("Test").run()
+
+    assert not app.session_state["is_processing"]
+    assert app.session_state["pending_request"] is None
+    assert all(not button.proto.disabled for button in app.button)
+    assert not app.chat_input[0].proto.disabled
+    assert not app.exception
+    assert not app.error
+
+
+def test_frontend_unlocks_after_error(graph, tmp_path, monkeypatch):
+    monkeypatch.setattr(store, "DATABASE_PATH", tmp_path / "rozmowy.db")
+    monkeypatch.setattr(workflow, "graph", graph)
+
+    monkeypatch.setattr(
+        workflow, "classify_message", lambda messages: "other"
+    )
+
+    def failing_response(message):
+        raise RuntimeError("Simulated API error")
+
+    monkeypatch.setattr(workflow, "run_other", failing_response)
+
+    app = AppTest.from_file(str(FRONTEND_PATH))
+    app.run()
+
+    app.chat_input[0].set_value("Test błędu API").run()
+
+    assert not app.session_state["is_processing"]
+    assert app.session_state["pending_request"] is None
+    assert all(not button.proto.disabled for button in app.button)
+    assert not app.chat_input[0].proto.disabled
+    assert len(app.error) == 1
+    assert not app.exception
