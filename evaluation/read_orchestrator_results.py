@@ -1,21 +1,34 @@
 from collections import Counter
 from dotenv import load_dotenv
 from langsmith import Client
-
+import argparse
 
 load_dotenv()
+parser = argparse.ArgumentParser()
+
+parser.add_argument(
+    "--dataset",
+    default="teg-orchestrator-v1"
+)
+
+parser.add_argument(
+    "--project",
+    default="orchestrator-evaluation-3cfbc738"
+)
+
+args = parser.parse_args()
 
 client = Client()
 
 examples = {
     example.id: example
     for example in client.list_examples(
-        dataset_name="teg-orchestrator-v1"
+        dataset_name=args.dataset
     )
 }
 
 runs = list(client.list_runs(
-    project_name="orchestrator-evaluation-3cfbc738",
+    project_name=args.project,
     is_root=True
 ))
 
