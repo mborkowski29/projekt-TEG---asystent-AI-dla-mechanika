@@ -1,0 +1,21 @@
+﻿message;expected_task
+ak zamontowac turbo do malucha;other
+Jak zwiększyć moc w Passacie B7 2.0 TDI?;other
+Jakie felgi pasują do Opla Corsy D?;other
+Czy warto zamontować sportowy wydech?;other
+Jak dołożyć tempomat do Golfa VI?;other
+Jaki olej wybrać do planowanego przeglądu?;other
+Czy warto kupić samochód z silnikiem Diesla?;other
+Jak zamontować radio z Bluetooth?;other
+Po wymianie turbiny Passat B7 stracił moc;diagnostics
+Po zmianie felg kierownica drży podczas jazdy;diagnostics
+Po zamontowaniu radia rozładowuje się akumulator;diagnostics
+Po wymianie oleju zapaliła się kontrolka ciśnienia;diagnostics
+Tempomat przestał działać;diagnostics
+Sportowy wydech hałasuje bardziej niż wcześniej;diagnostics
+Samochód nie osiąga zadanej mocy;diagnostics
+Auto szarpie po modyfikacji oprogramowania silnika;diagnostics
+Sprawdź po VIN czy mój samochód ma silnik Diesla;vin
+Czy możesz ustalić wersję silnika po numerze nadwozia?;vin
+Mam VIN 1HGCM82633A004352 i chcę poznać dane auta;vin
+Nie znam rocznika samochodu ale mam jego VIN;vin
