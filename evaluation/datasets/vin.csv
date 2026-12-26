@@ -1,0 +1,16 @@
+﻿message;scenario;vin;expected_make;expected_model;expected_year;reference
+Rozkoduj VIN 1HGCM82633A004352;valid;1HGCM82633A004352;Honda;Accord;2003;Coupe, 3.0 l, 6 cylindrów, benzyna, USA
+Sprawdź dane pojazdu 1FAHP2E83FG172456;valid;1FAHP2E83FG172456;Ford;Taurus;2015;Sedan, 3.5 l, 6 cylindrów, benzyna, USA
+Jaki samochód ma VIN 5UX53DP07N9L78621?;valid;5UX53DP07N9L78621;BMW;X3;2022;SUV, 2.0 l, 4 cylindry, benzyna, USA
+Podaj dane samochodu JTDKDTB33K1624040;valid;JTDKDTB33K1624040;Toyota;Prius C;2019;Hatchback, 1.5 l, 4 cylindry, paliwo podstawowe benzyna, Japonia
+Rozkoduj vin 3vw2b7aj6hm280922;valid;3VW2B7AJ6HM280922;Volkswagen;Jetta;2017;Sedan, 1.4 l, 4 cylindry, benzyna, Meksyk
+Rozkoduj VIN 12345;invalid_length;12345;;;;VIN musi mieć dokładnie 17 znaków
+Sprawdź VIN 1HGCM82633A00435;invalid_length;1HGCM82633A00435;;;;VIN jest za krótki
+Rozkoduj VIN 1HGCM82633A0043529;invalid_length;1HGCM82633A0043529;;;;VIN jest za długi
+Rozkoduj VIN IHGCM82633A004352;invalid_characters;IHGCM82633A004352;;;;VIN zawiera niedozwolony znak I
+Sprawdź VIN OHGCM82633A004352;invalid_characters;OHGCM82633A004352;;;;VIN zawiera niedozwolony znak O
+Rozkoduj VIN QHGCM82633A004352;invalid_characters;QHGCM82633A004352;;;;VIN zawiera niedozwolony znak Q
+Rozkoduj VIN AAAAAAAAAAAAAAAAA;unknown;AAAAAAAAAAAAAAAAA;;;;Nie udało się zdekodować VIN
+Sprawdź VIN ZZZZZZZZZZZZZZZZZ;unknown;ZZZZZZZZZZZZZZZZZ;;;;Nie udało się zdekodować VIN
+Chcę sprawdzić samochód po VIN;missing;;;;;Poproś użytkownika o podanie VIN
+Czy możesz zidentyfikować moje auto na podstawie numeru nadwozia?;missing;;;;;Poproś użytkownika o podanie VIN
