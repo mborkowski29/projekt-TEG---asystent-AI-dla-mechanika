@@ -8,7 +8,10 @@ from langchain_openai import ChatOpenAI
 from vin.vin_decoder import decode_vin_tool
 
 
-model = ChatOpenAI(model="gpt-5.4-mini")
+model = ChatOpenAI(
+    model="gpt-6-luna",
+    reasoning_effort="none"
+)
 
 
 # agenta wyposażony w narzędzie dekodowania VINu
@@ -45,4 +48,4 @@ def run_vin_agent(message: str) -> str:
         {"messages": [{"role": "user", "content": message}]}
     )
 
-    return response["messages"][-1].content
+    return str(response["messages"][-1].text)
