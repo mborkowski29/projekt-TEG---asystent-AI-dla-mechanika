@@ -1,12 +1,9 @@
 from dotenv import load_dotenv
-
 load_dotenv()
-
 from langchain.agents import create_agent
 from langchain_openai import ChatOpenAI
-
 from vin.vin_decoder import decode_vin_tool
-
+from langchain_core.messages import BaseMessage, HumanMessage
 
 model = ChatOpenAI(
     model="gpt-6-luna",
@@ -23,29 +20,36 @@ vin_agent = create_agent(
 
     Twoim zadaniem jest:
     - Rozpoznawać numery VIN podawane przez użytkownika.
-    - Korzystać z narzędzia decode_vin_tool, aby pobrać informacje o pojeździe.
+    - Korzystać z narzędzia decode_vin_tool przy pierwszym dekodowaniu VIN lub gdy brakuje wymaganych danych.
+    - Jeśli informacja znajduje się już we wcześniejszej odpowiedzi, odpowiedzieć bez ponownego wywoływania narzędzia.
+    - Pytania o wcześniej podany rocznik, pojemność silnika lub liczbę cylindrów nie wymagają ponownego dekodowania.
     - Przedstawiać użytkownikowi uzyskane informacje w czytelny sposób.
-    - Jeśli użytkownik nie poda numeru VIN, poprosić go o jego podanie.
     - Nie wymyślać danych, których nie zwróciło narzędzie.
-
+    - Uwzględniać historię bieżącej rozmowy.
+    - Korzystać z wcześniej rozkodowanych danych pojazdu.
+    - Nie wywoływać ponownie narzędzia, jeśli odpowiedź wynika z wcześniej uzyskanych danych.
+    - Jeśli użytkownik poda nowy VIN, rozkodować go za pomocą narzędzia.
+    - Jeśli w historii brakuje potrzebnych danych, ponownie użyć narzędzia dla właściwego VIN.
+    - Prosić o numer VIN, jeśli użytkownik nie podał go w bieżącej ani wcześniejszych wiadomościach.
+    - W przypadku błędu dekodowania przekazuj komunikat narzędzia bez dodawania niepotwierdzonych informacji.
+    - Nie licz samodzielnie znaków numeru VIN.
+    - Nie podawaj rzeczywistej długości VIN, jeśli narzędzie nie zwróciło takiej informacji.
+    - Walidację długości i znaków pozostaw narzędziu.
     Odpowiadaj w języku polskim.
     """,
 )
 
 
-def run_vin_agent(message: str) -> str:
+def run_vin_agent(message: str | list[BaseMessage]) -> str:
     """
-    Uruchamia agenta VIN i zwraca jego odpowiedź.
-
-    Args:
-        message: Wiadomość użytkownika zawierająca pytanie o pojazd.
-
-    Returns:
-        Odpowiedź agenta dotycząca pojazdu.
+    Uruchamia agenta VIN na podstawie pojedynczej wiadomości lub historii rozmowy.
     """
+    if isinstance(message, str):
+        messages = [HumanMessage(content=message)]
+    else:
+        messages = message
 
     response = vin_agent.invoke(
-        {"messages": [{"role": "user", "content": message}]}
+        {"messages": messages}
     )
-
     return str(response["messages"][-1].text)

@@ -28,7 +28,7 @@ def classify(state: State):
 
 
 def vin(state: State):
-    response = handle_vin(state["human_message"])
+    response = handle_vin(state["messages"])
     return {
         "response": response,
         "messages": [AIMessage(content=response)]
