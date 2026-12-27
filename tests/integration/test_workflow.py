@@ -133,6 +133,64 @@ def test_independent_conversation_categories(graph):
             }
         )
 
+    
+
+    
     assert classifier.call_count == 2
     assert first["task"] == "vin"
     assert second["task"] == "other"
+
+def test_vin_conversation_context(graph):
+    config = {
+        "configurable": {"thread_id": "vin_context_test"}
+    }
+
+    first_message = "Rozkoduj VIN 1HGCM82633A004352"
+    first_response = "Honda Accord 2003, silnik 3.0 l"
+    second_message = "Jaką pojemność ma silnik?"
+
+    with (
+        patch(
+            "ai.workflow.classify_message",
+            return_value="vin"
+        ) as classifier,
+        patch(
+            "ai.workflow.handle_vin",
+            side_effect=[
+                first_response,
+                "Silnik ma pojemność 3.0 l"
+            ]
+        ) as handler
+    ):
+        graph.invoke(
+            {
+                "human_message": first_message,
+                "messages": [
+                    HumanMessage(content=first_message)
+                ]
+            },
+            config=config
+        )
+
+        result = graph.invoke(
+            {
+                "human_message": second_message,
+                "messages": [
+                    HumanMessage(content=second_message)
+                ]
+            },
+            config=config
+        )
+
+    history = handler.call_args.args[0]
+
+    assert len(history) == 3
+    assert history[0].content == first_message
+    assert history[1].content == first_response
+    assert history[2].content == second_message
+
+    assert result["task"] == "vin"
+    assert result["response"] == "Silnik ma pojemność 3.0 l"
+
+    classifier.assert_called_once()
+    assert handler.call_count == 2

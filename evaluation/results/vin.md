@@ -101,3 +101,41 @@ Na podstawie przeprowadzonych eksperymentów wybrano GPT-6 Luna jako docelowy mo
 - Dane referencyjne poprawnych numerów VIN zweryfikowano przy użyciu tego samego dekodera, dlatego ewaluacja nie stanowi niezależnej oceny poprawności bazy NHTSA.
 - Dekoder nie zwraca pełnej historii pojazdu ani wszystkich informacji o jego wyposażeniu i rodzaju napędu.
 - Uzyskane wyniki nie gwarantują poprawnej obsługi wszystkich możliwych numerów VIN.
+
+
+## Ewaluacja regresyjna - 27.12.2026
+Rozbudowano moduł VIN o obsługę historii rozmowy
+z wykorzystaniem istniejącej pamięci LangGraph.
+
+Przeprowadzono ręczny test rozmowy wieloturowej,
+obejmujący pytania o wcześniej rozkodowany pojazd
+oraz zmianę pojazdu w trakcie rozmowy.
+
+Agent poprawnie zachowywał kontekst pojazdu.
+Zaobserwowano jednak dodatkowe wywołania dekodera,
+mimo dostępności danych w historii.
+
+Podczas ewaluacji regresyjnej wykryto trzy przypadki
+niepoprawnego liczenia znaków VIN przez model językowy.
+
+Prompt zmodyfikowano tak, aby walidację długości
+i znaków pozostawić narzędziu dekodującemu.
+
+| Metryka | Context | Context improved |
+|---|---:|---:|
+| Poprawne odpowiedzi | 12/15 | 15/15 |
+| Input tokens | 12900 | 15912 |
+| Output tokens | 1229 | 1070 |
+| Total tokens | 14129 | 16982 |
+| Total cost (USD) | 0.0019045 | 0.0021262 |
+
+## Dodatkowe eksperymenty LangSmith
+- vin-evaluation-context-c40c995e
+- vin-evaluation-context-improved-3ea069f5
+
+Dodano test integracyjny sprawdzający przekazywanie
+historii rozmowy oraz zachowanie kategorii VIN.
+
+Dłuższy prompt zwiększył koszt pojedynczego zapytania.
+Dodatkowe wywołania dekodera pozostają możliwe,
+ponieważ decyzję o użyciu narzędzia podejmuje model.
