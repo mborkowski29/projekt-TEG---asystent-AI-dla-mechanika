@@ -4,6 +4,7 @@ from langchain.agents import create_agent
 from langchain_openai import ChatOpenAI
 from diagnostics.knowledge_base import search_dtc_tool
 from diagnostics.rag import search_knowledge_tool
+from ai.costs import empty_usage, extract_usage, add_usage
 
 load_dotenv()
 
@@ -114,31 +115,45 @@ diagnostics_agent = create_agent(
 )
 
 
-def run_diagnostics_agent(message: list) -> tuple[str, str]:
+def run_diagnostics_agent(message: list) -> tuple[str, str, dict]:
     """
-    Uruchamia agenta diagnostycznego i zwraca diagnozę
-    oraz dane pobrane przez narzędzia.
-
-    Args:
-        message: Wiadomość użytkownika dotycząca problemu z samochodem.
-
-    Returns:
-        Wstępna diagnoza oraz dane źródłowe.
+    Uruchamia agenta diagnostycznego i zwraca diagnozę,
+    dane pobrane przez narzędzia oraz zużycie tokenów GPT.
     """
+
+    message_count_before = len(message)
 
     response = diagnostics_agent.invoke({
         "messages": message
     })
 
-    retrieved_data = []
+    new_messages = response["messages"][message_count_before:]
 
-    for tool_message in response["messages"]:
-        if tool_message.type == "tool":
+    retrieved_data = []
+    token_usage = empty_usage()
+
+    for response_message in new_messages:
+        # Zbieranie wyników narzędzi diagnostycznych.
+        if response_message.type == "tool":
             retrieved_data.append(
-                f"Tool: {tool_message.name}\n"
-                f"Data: {tool_message.content}"
+                f"Tool: {response_message.name}\n"
+                f"Data: {response_message.content}"
             )
+
+        # Zbieranie zużycia tokenów ze wszystkich odpowiedzi modelu.
+        if response_message.type == "ai":
+            usage = extract_usage(
+                response_message.usage_metadata
+            )
+            add_usage(token_usage, usage)
 
     initial_diagnosis = response["messages"][-1].content
 
-    return initial_diagnosis, "\n\n".join(retrieved_data)
+    print("\n========== ZUŻYCIE TOKENÓW AGENTA ==========\n")
+    print(token_usage)
+
+    return (
+        initial_diagnosis,
+        "\n\n".join(retrieved_data),
+        token_usage
+    )

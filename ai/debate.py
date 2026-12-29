@@ -5,6 +5,10 @@ from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableParallel, RunnableLambda
 from langchain_openai import ChatOpenAI
+from langchain.agents import create_agent
+from diagnostics.knowledge_base import search_dtc_tool
+from diagnostics.rag import search_knowledge_tool
+from ai.costs import empty_usage, extract_usage, add_usage, calculate_total_cost
 
 load_dotenv()
 
@@ -192,13 +196,7 @@ def get_response(model, system_message, human_message):
 
     response = model.invoke(messages)
 
-    usage = response.usage_metadata or {}
-
-    token_usage = {
-        "input_tokens": usage.get("input_tokens", 0),
-        "output_tokens": usage.get("output_tokens", 0),
-        "total_tokens": usage.get("total_tokens", 0)
-    }
+    token_usage = extract_usage(response.usage_metadata)
 
     print(model.model_name)
     print(token_usage)
@@ -331,20 +329,16 @@ Recenzja GPT:
     token_usage = {}
 
     for model_name in ["gpt", "claude"]:
-        token_usage[model_name] = {}
+        token_usage[model_name] = empty_usage()
 
-        for token_type in [
-            "input_tokens",
-            "output_tokens",
-            "total_tokens"
+        for usage_round in [
+            usage_round_1,
+            usage_round_2,
+            usage_round_3
         ]:
-            token_usage[model_name][token_type] = sum(
-                usage_round[model_name][token_type]
-                for usage_round in [
-                    usage_round_1,
-                    usage_round_2,
-                    usage_round_3
-                ]
+            add_usage(
+                token_usage[model_name],
+                usage_round[model_name]
             )
 
     print("\n========== ZUŻYCIE TOKENÓW DEBATY ==========\n")
@@ -361,10 +355,11 @@ Recenzja GPT:
     )
 
 
+
 def run_selected_model(selected_model: str, messages: list):
     """
-    Uruchamia wybrany model AI do dalszej rozmowy z użytkownikiem.
-    Wykorzystuje historię wcześniejszej rozmowy.
+    Uruchamia wybrany model AI do dalszej diagnostyki.
+    Udostępnia mu narzędzia DTC i RAG oraz historię rozmowy.
     """
 
     models = {
@@ -378,31 +373,84 @@ def run_selected_model(selected_model: str, messages: list):
         raise ValueError("Nieznany model wybrany do dalszej rozmowy.")
 
     system_prompt = """
-Jesteś asystentem diagnostyki samochodowej.
+Jesteś asystentem AI specjalizującym się w diagnostyce samochodowej.
 
-Kontynuujesz rozmowę z użytkownikiem na podstawie wcześniejszej
-diagnozy i historii rozmowy.
+Kontynuujesz istniejącą rozmowę diagnostyczną.
+Otrzymujesz całą dostępną historię rozmowy, w tym wcześniejsze
+objawy, kody DTC, diagnozy i odpowiedzi użytkownika.
 
-ZASADY:
-- Uwzględniaj wcześniejsze wiadomości użytkownika i swoje odpowiedzi.
-- Nie rozpoczynaj ponownie całej debaty diagnostycznej.
-- Nie wymyślaj informacji technicznych.
-- Rozróżniaj fakty od hipotez.
+ZASADY KONTYNUACJI:
+- Uwzględniaj całą historię rozmowy.
+- Analizuj nowe informacje w kontekście wcześniejszej diagnozy.
+- Aktualizuj hipotezy, jeśli nowe dane zmieniają obraz problemu.
+- Nie rozpoczynaj ponownie całej debaty GPT–Claude.
+- Nie powtarzaj pytań, na które użytkownik już odpowiedział.
+- Jeśli brakuje ważnych informacji, zadaj konkretne pytanie.
+- Nie przedstawiaj hipotez jako potwierdzonych faktów.
+
+ZASADY KORZYSTANIA Z NARZĘDZI:
+- Używaj search_dtc_tool, gdy w rozmowie pojawi się nowy kod DTC.
+- Sprawdzaj każdy nowy kod błędu.
+- Używaj search_knowledge_tool, gdy użytkownik podaje nowe objawy
+  lub informacje wymagające dodatkowej wiedzy technicznej.
+- Korzystaj z wyników narzędzi przy aktualizowaniu diagnozy.
+- Nie uruchamiaj narzędzi bez uzasadnionej potrzeby.
+
+BEZPIECZEŃSTWO:
 - Nie zalecaj wymiany części bez potwierdzenia usterki.
-- Jeśli brakuje informacji, zadaj użytkownikowi pytanie.
-- Udzielaj konkretnych i zrozumiałych odpowiedzi.
-- Odpowiadaj w języku użytkownika.
+- Zwracaj uwagę na problemy z hamulcami i układem kierowniczym.
+- Nie zalecaj dalszej jazdy, jeśli opisane objawy mogą zagrażać
+  bezpieczeństwu.
+
+Komunikuj się po polsku, prosto i konkretnie.
 """
 
-    conversation = [
-        SystemMessage(content=system_prompt),
-        *messages
-    ]
+    agent = create_agent(
+        model=model,
+        tools=[
+            search_dtc_tool,
+            search_knowledge_tool
+        ],
+        system_prompt=system_prompt
+    )
 
-    response = model.invoke(conversation)
+    message_count_before = len(messages)
+
+    response = agent.invoke({
+        "messages": messages
+    })
+
+    # Pobieramy wyłącznie wiadomości utworzone podczas bieżącego wywołania.
+    new_messages = response["messages"][message_count_before:]
+
+        # Wyświetlenie informacji o użytych narzędziach.
+    for message in response["messages"]:
+        if message.type == "tool":
+            print(f"Użyto narzędzia: {message.name}")
+
+    final_message = response["messages"][-1]
+
+    # Zbieranie zużycia tokenów ze wszystkich odpowiedzi modelu.
+    token_usage = empty_usage()
+
+    for response_message in new_messages:
+        if response_message.type == "ai":
+            usage = extract_usage(
+                response_message.usage_metadata
+            )
+            add_usage(token_usage, usage)
+
+    # Obliczenie kosztu dalszej rozmowy.
+    cost = calculate_total_cost({
+        "gpt": token_usage if selected_model == "gpt" else empty_usage(),
+        "claude": token_usage if selected_model == "claude" else empty_usage()
+    })
 
     print("\n========== DALSZA ROZMOWA ==========\n")
     print(f"Wybrany model: {selected_model}")
-    print(response.usage_metadata)
+    print("\nZużycie tokenów:")
+    print(token_usage)
+    print("\nSzacunkowy koszt tej odpowiedzi:")
+    print(cost[selected_model]["total_cost"], "USD")
 
-    return response.content
+    return final_message.content

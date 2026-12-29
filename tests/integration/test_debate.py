@@ -92,13 +92,21 @@ def test_debate_and_summarizer():
             "raw": mock_raw
         }
 
+        agent_usage = {
+            "input_tokens": 100,
+            "output_tokens": 50,
+            "total_tokens": 150,
+            "cached_input_tokens": 0,
+        }
+
         final_response, selected_model = run_summarizer(
             human_message,
             initial_diagnosis,
             retrieved_data,
             gpt_revision,
             claude_revision,
-            token_usage
+            token_usage,
+            agent_usage
         )
 
     # Sprawdzenie wyniku summarizera.

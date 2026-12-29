@@ -49,6 +49,12 @@ def run_pipeline_with_mocks(search_decision, search_error=None):
             return_value=(
                 "Wstępna diagnoza testowa.",
                 "Dane z lokalnej bazy wiedzy.",
+                {
+                    "input_tokens": 100,
+                    "output_tokens": 50,
+                    "total_tokens": 150,
+                    "cached_input_tokens": 0,
+                },
             ),
         ) as mock_agent,
         patch(

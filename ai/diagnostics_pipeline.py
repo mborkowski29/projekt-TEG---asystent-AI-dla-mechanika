@@ -27,7 +27,7 @@ def run_diagnostics_pipeline(human_message: str, messages: list) -> tuple[str, s
     )
 
     # Etap 1 - wstępna diagnoza i lokalna baza wiedzy.
-    initial_diagnosis, retrieved_data = run_diagnostics_agent(
+    initial_diagnosis, retrieved_data, agent_usage = run_diagnostics_agent(
         messages
     )
 
@@ -106,6 +106,7 @@ def run_diagnostics_pipeline(human_message: str, messages: list) -> tuple[str, s
         gpt_revision,
         claude_revision,
         token_usage,
+        agent_usage
     )
 
     return final_response, selected_model

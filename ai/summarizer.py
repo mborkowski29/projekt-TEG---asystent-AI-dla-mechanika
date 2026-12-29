@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, Field
+from ai.costs import (empty_usage,extract_usage,add_usage,calculate_total_cost)
 
 load_dotenv()
 
@@ -12,47 +13,6 @@ model = ChatOpenAI(
     model="gpt-5.4-mini",
     temperature=0.0
 )
-
-MODEL_PRICES = {
-    "gpt": {
-        "input": 0.75,
-        "output": 4.50
-    },
-    "claude": {
-        "input": 0.10,
-        "output": 0.50
-    }
-}
-
-def calculate_model_cost(token_usage: dict) -> dict:
-    """
-    Oblicza szacunkowy koszt użycia modeli GPT i Claude.
-
-    Koszt obliczany jest na podstawie liczby tokenów
-    wejściowych i wyjściowych.
-    """
-
-    costs = {}
-
-    for model_name in ["gpt", "claude"]:
-        input_tokens = token_usage[model_name]["input_tokens"]
-        output_tokens = token_usage[model_name]["output_tokens"]
-
-        input_cost = (
-            input_tokens / 1_000_000
-        ) * MODEL_PRICES[model_name]["input"]
-
-        output_cost = (
-            output_tokens / 1_000_000
-        ) * MODEL_PRICES[model_name]["output"]
-
-        costs[model_name] = {
-            "input_cost": input_cost,
-            "output_cost": output_cost,
-            "total_cost": input_cost + output_cost
-        }
-
-    return costs
 
 class SummarizerResult(BaseModel):
     """Struktura końcowej odpowiedzi i wyboru modelu."""
@@ -234,20 +194,33 @@ def run_summarizer(
     retrieved_data: str,
     gpt_revision: str,
     claude_revision: str,
-    token_usage: dict
+    token_usage: dict,
+    agent_usage: dict | None = None
 ) -> tuple[str, str]:
     """
     Przygotowuje końcową diagnozę i wybiera model do dalszej rozmowy
     na podstawie jakości analiz oraz kosztów debaty.
     """
 
-    # Obliczenie kosztów trzech rund debaty.
-    costs = calculate_model_cost(token_usage)
+    total_usage = {
+        "gpt": empty_usage(),
+        "claude": empty_usage()
+}
 
-    print("\n========== ZUŻYCIE TOKENÓW DEBATY ==========\n")
-    print(token_usage)
+    add_usage(total_usage["gpt"], agent_usage or empty_usage())
 
-    print("\n========== SZACUNKOWE KOSZTY DEBATY ==========\n")
+    for model_name in ["gpt", "claude"]:
+        add_usage(
+            total_usage[model_name],
+            token_usage[model_name]
+        )
+
+    costs = calculate_total_cost(total_usage)
+
+    print("\n========== ZUŻYCIE TOKENÓW PRZED SUMMARIZEREM ==========\n")
+    print(total_usage)
+
+    print("\n========== SZACUNKOWE KOSZTY PRZED SUMMARIZEREM ==========\n")
     print(costs)
 
     context = f"""
@@ -266,10 +239,10 @@ Końcowa analiza GPT:
 Końcowa analiza Claude:
 {claude_revision}
 
-Zużycie tokenów:
-{token_usage}
+Zużycie tokenów przed summarizerem:
+{total_usage}
 
-Szacunkowe koszty debaty w USD:
+Szacunkowe koszty przed summarizerem w USD:
 {costs}
 """
 
@@ -284,8 +257,19 @@ Szacunkowe koszty debaty w USD:
     response = result["parsed"]
     raw_response = result["raw"]
 
-    print("\n========== ZUŻYCIE TOKENÓW SUMMARIZERA ==========\n")
-    print(raw_response.usage_metadata)
+    summarizer_usage = extract_usage(
+        raw_response.usage_metadata
+    )
+
+    add_usage(total_usage["gpt"], summarizer_usage)
+
+    final_costs = calculate_total_cost(total_usage)
+
+    print("\n========== ZUŻYCIE TOKENÓW CAŁEJ DIAGNOZY ==========\n")
+    print(total_usage)
+
+    print("\n========== CAŁKOWITY SZACUNKOWY KOSZT DIAGNOZY ==========\n")
+    print(final_costs)
 
     if response is None:
         raise ValueError("Summarizer nie zwrócił poprawnej odpowiedzi.")
